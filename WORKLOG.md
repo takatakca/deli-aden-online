@@ -1,6 +1,8 @@
 # Work log
 
-- 2026-12-05 | Taktak Codex Deli outbox @ Work | codex/durable-payment-outbox-20261205 → PR #7 | code complete; exact-head CI/review pending | Commit payment/refund state and notification intent atomically; recover after restart with durable per-channel receipts and no blind SMS retries | Next: final-head MySQL/container CI and coordination review; first CI caught and corrected a fixture column-list error, no gate weakened
+- 2026-12-05 | Taktak Codex Deli publication @ Work | codex/retain-native-release-evidence-20261205 → PR on same branch | code complete; actual CI artifact receipt tracked in PR | Preserve the verified native application archive with SHA256, manifest and exact revision; clarify the existing Coolify publication path | Next: coordination review/merge, then exact main artifact and native operator handoff; no host, secret, database or commercial setting changed
+
+- 2026-12-05 | Taktak Codex Deli outbox @ Work | codex/durable-payment-outbox-20261205 → PR #7 | done; merged as 68b935a0, main CI 47574636154 passed 59/59 tests without skips | Commit payment/refund state and notification intent atomically; durable per-channel recovery, deduplicated merchant handoff, no blind SMS retries | Next: exact native publication and live acceptance; main CI passes but no current live SHA is attested
 
 - 2026-12-05 | Taktak Codex remboursements @ Work | codex/refund-reconciliation-20261205 → PR #6 | PR #6; CI/review pending | Paginated reconciliation, durable refund attempts, browser restart/tab coordination and persistent late-status review; Node22 build/lint and 41 local tests pass | Next: final-head MySQL/container CI and coordination review before merge; commercial gate remains closed
 

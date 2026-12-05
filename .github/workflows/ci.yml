@@ -66,4 +66,22 @@ jobs:
           done
           # Coolify replaces the image healthcheck with a curl/wget probe.
           docker exec deli-preview curl --fail --silent http://127.0.0.1:3000/healthz
-          node scripts/verify-preview.mjs http://127.0.0.1:3199 "$SOURCE_COMMIT"
+          node scripts/verify-preview.mjs http://127.0.0.1:3199 "$SOURCE_COMMIT" | tee "deli-aden-$SOURCE_COMMIT.verification.json"
+          # Archive the already exercised container's prepare-release allowlist.
+          # Never copy /app wholesale: node_modules, env files and DB volumes are not release inputs.
+          docker exec -w /app deli-preview sh -c 'tar -czf - dist package.json package-lock.json menu-catalog.json server.cjs server-*.cjs' > "deli-aden-$SOURCE_COMMIT.tar.gz"
+          docker cp deli-preview:/app/dist/release-manifest.json "deli-aden-$SOURCE_COMMIT.manifest.json"
+          tar -tzf "deli-aden-$SOURCE_COMMIT.tar.gz" > /dev/null
+          sha256sum "deli-aden-$SOURCE_COMMIT.tar.gz" "deli-aden-$SOURCE_COMMIT.manifest.json" "deli-aden-$SOURCE_COMMIT.verification.json" > "deli-aden-$SOURCE_COMMIT.sha256"
+          cat "deli-aden-$SOURCE_COMMIT.sha256"
+      - name: Preserve verified native release and receipt
+        uses: actions/upload-artifact@v4
+        with:
+          name: deli-aden-native-${{ github.sha }}
+          path: |
+            deli-aden-${{ github.sha }}.tar.gz
+            deli-aden-${{ github.sha }}.sha256
+            deli-aden-${{ github.sha }}.manifest.json
+            deli-aden-${{ github.sha }}.verification.json
+          retention-days: 14
+          if-no-files-found: error
