@@ -1,6 +1,16 @@
 # DELIADEN.CA — Agent handoff
 
-## Current checkpoint — 2026-12-05 — Taktak Codex payment outbox
+## Current checkpoint — 2026-12-05 — Taktak Codex native release evidence
+
+PR #7 is merged in main `68b935a0b28f4c26185473b16a130b073fad81a6`. [CI 47574636154](https://github.com/takatakca/deli-aden-online/actions/runs/47574636154) passed all 59 tests, including actual MySQL 8.4, and the native container (5 routes, 8 assets). Source digest `2b0f068c9730170e630b78b0ac010a0bc7e28798dcfe948126a04955d8c86d91`. The final receipt is [PR #7 comment 7446369686](https://github.com/takatakca/deli-aden-online/pull/7#issuecomment-7446369686).
+
+Publication investigation found no retained CI artifact and no active native deployment workflow; the historical MochaHost CD was skipped. Public DNS returned NXDOMAIN for apex/www at 22:06 UTC. Coolify authentication is still with the owner. No current live SHA, deployment or commercial acceptance is claimed.
+
+The bounded continuation [claim 7446370155](https://github.com/takatakca/foodhubca/issues/105#issuecomment-7446370155) retains the application archive directly from the container already verified by CI, with its SHA256 checksums, manifest and HTTP receipt. The explicit release list excludes environment files, database state and dependencies. See [DEPLOYMENT.md](DEPLOYMENT.md) for the artifact, existing native target, exact-commit publication and mode-aware live checks. No host, secret, database or commercial setting changes.
+
+Next: exact candidate CI with the artifact actually uploaded, coordination review/merge, then the resulting main artifact and authorized native publication after the operator handoff. No new synthetic tests are needed for this workflow-only change; the existing real container job is the verification gate.
+
+## Historical implementation checkpoint — 2026-12-05 — Taktak Codex payment outbox
 
 Continuation claim: [foodhubca #105, comment 7445933269](https://github.com/takatakca/foodhubca/issues/105#issuecomment-7445933269). PR #6 is merged at `84e4e66d`; main and open PRs were rechecked before work. Payment/refund state, audit history and per-channel delivery intentions now commit together. The operational worker resumes persisted events, separates realtime/merchant/SMS receipts, deduplicates merchant handoff and keeps uncertain SMS outcomes in review without an automatic second send. See [PAYMENT_OUTBOX.md](PAYMENT_OUTBOX.md) for semantics, rollout and historical reconciliation.
 
