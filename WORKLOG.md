@@ -1,5 +1,7 @@
 # Work log
 
+- 2026-12-05 | Taktak Codex remboursements @ Work | codex/refund-reconciliation-20261205 | code complete; PR/CI pending | Paginated reconciliation, durable refund attempts, browser restart/tab coordination and late-status review; Node22 build/lint and 41 local tests pass (MySQL service test deferred to CI) | Next: exact-head MySQL/container CI and coordination review before merge; commercial gate remains closed
+
 - 2026-11-07 | Codex — ChatGPT Work | codex/native-healthcheck-20261107 | code complete; CI/native verification pending | Repair native Coolify healthcheck: image built successfully but platform curl/wget probe failed because runtime tools are absent | Next: add curl, prove the platform probe in container CI, merge and verify pinned native preview; commercial gates stay closed
 
 - 2026-11-07 | Codex — ChatGPT Work | codex/direct-github-takatak-migration → PR #1 | done (source; release receipt in PR #1) | Reconciled main; frozen Node22 build/typecheck/lint,27 regressions and actual Docker preview pass CI42380599466; fixed prerender loopback | Next: require final checkpoint/main CI, native preview verification and signed PR #1 receipt; keep #2/#3/#4 open

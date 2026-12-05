@@ -10,19 +10,24 @@ test("signed webhook HTTP and database regression suite (synthetic, no Stripe re
   process.env.STRIPE_SECRET_KEY = "sk_test_local_synthetic_only";
   process.env.STRIPE_WEBHOOK_SECRET = "whsec_local_synthetic_only";
   const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
+  let providerRefunds = [];
+  stripe.refunds.list = async () => ({ data: providerRefunds, has_more: false });
   const db = new Database(":memory:");
   db.exec("CREATE TABLE orders(id INTEGER PRIMARY KEY,total REAL,payment_status TEXT,stripe_payment_intent_id TEXT)");
   const emitted = [];
   const app = express();
   app.post("/webhook", express.raw({ type: "application/json" }), webhookHandler());
   app.use(express.json());
-  await mountPayments(app, { kind: "sqlite", sqliteDb: db, requireAdmin: (_q,r) => r.sendStatus(401), rateLimit: () => (_q,_r,next) => next(), emitOrderById: async (...args) => emitted.push(args) });
+  await mountPayments(app, { kind: "sqlite", sqliteDb: db, stripeClient: stripe, requireAdmin: (_q,r) => r.sendStatus(401), rateLimit: () => (_q,_r,next) => next(), emitOrderById: async (...args) => emitted.push(args) });
   const server = app.listen(0, "127.0.0.1");
   await new Promise(r => server.once("listening", r));
   t.after(() => { server.close(); server.closeAllConnections(); db.close(); });
   const url = `http://127.0.0.1:${server.address().port}/webhook`;
   const pi = { id: "pi_synthetic", amount: 1500, amount_received: 1500, currency: "cad", latest_charge: "ch_synthetic", metadata: { order_id: "1" } };
   const send = async (type, object = pi, signature = true) => {
+    if (type === "charge.refunded") {
+      providerRefunds = object.refunds.data.map(r => ({ currency: object.currency, charge: object.id, payment_intent: object.payment_intent, ...r }));
+    }
     const payload = JSON.stringify({ id: "evt_synthetic", type, data: { object } });
     const headers = { "content-type": "application/json" };
     if (signature) headers["stripe-signature"] = stripe.webhooks.generateTestHeaderString({ payload, secret: process.env.STRIPE_WEBHOOK_SECRET });
@@ -47,8 +52,8 @@ test("signed webhook HTTP and database regression suite (synthetic, no Stripe re
     assert.equal(status(),"paid"); assert.equal(emitted.length,1);
   });
   await t.test("late failure cannot downgrade paid order",async()=>{assert.equal((await send("payment_intent.payment_failed")).status,200);assert.equal(status(),"paid");assert.equal(emitted.length,1);});
-  const charge = { id:"ch_synthetic", payment_intent:pi.id, amount:1500, currency:"cad", refunds:{data:[{id:"re_synthetic",amount:1500,status:"succeeded"}]} };
-  await t.test("refund is deduplicated and terminal",async()=>{
+  const charge = { id:"ch_synthetic", payment_intent:pi.id, amount:1500, currency:"cad", refunds:{has_more:false,data:[{id:"re_synthetic",amount:1500,status:"succeeded"}]} };
+  await t.test("refund is deduplicated and a late payment event cannot overwrite it",async()=>{
     assert.equal((await send("charge.refunded",charge)).status,200);
     assert.equal((await send("charge.refunded",charge)).status,200);
     assert.equal((await send("payment_intent.succeeded")).status,200);

@@ -3,9 +3,11 @@
 // Self-contained module. Mount after the main app routes.
 // ============================================================
 "use strict";
+const { createRefundService } = require("./server-refunds.cjs");
 
 let stripeInstance = null;
 function getStripe() {
+  if (DEPS?.stripeClient) return DEPS.stripeClient;
   if (stripeInstance) return stripeInstance;
   if (!process.env.STRIPE_SECRET_KEY) return null;
   const Stripe = require("stripe");
@@ -15,6 +17,7 @@ function getStripe() {
 
 // deps populated by mountPayments(); webhookHandler() reads them lazily at request time.
 let DEPS = null;
+let REFUNDS = null;
 
 // ---------- Schema ----------
 async function initSchema({ kind, mysqlPool, sqliteDb }) {
@@ -257,34 +260,9 @@ async function handleStripeEvent(event) {
       }
     }
   } else if (t === "charge.refunded") {
-    const ch = event.data.object;
-    const payment = await dbGet("SELECT * FROM payments WHERE stripe_payment_intent_id = ?", [ch.payment_intent]);
-    if (!payment) throw new Error("Refund payment binding not yet persisted");
-    const order = await dbGet("SELECT * FROM orders WHERE id = ?", [payment.order_id]);
-    if (!order || order.stripe_payment_intent_id !== ch.payment_intent ||
-        (payment.stripe_charge_id && payment.stripe_charge_id !== ch.id) ||
-        ch.currency !== payment.currency || Number(ch.amount) !== Number(payment.amount_cents)) throw new Error("Refund binding mismatch");
-    for (const r of (ch.refunds && ch.refunds.data) || []) {
-      if (r.status && r.status !== "succeeded") continue;
-      if (!Number.isSafeInteger(r.amount) || r.amount <= 0 || r.amount > Number(payment.amount_cents)) throw new Error("Invalid refund amount");
-      const existing = await dbGet("SELECT * FROM refunds WHERE stripe_refund_id = ?", [r.id]);
-      if (existing) {
-        if (Number(existing.payment_id) !== Number(payment.id) || Number(existing.amount_cents) !== r.amount) throw new Error("Refund binding mismatch");
-        continue;
-      }
-      await dbRun("INSERT INTO refunds (payment_id, order_id, stripe_refund_id, amount_cents, reason) VALUES (?,?,?,?,?)",
-        [payment.id, payment.order_id, r.id, r.amount, r.reason || null]);
-    }
-    const totals = await dbGet("SELECT COALESCE(SUM(amount_cents),0) s FROM refunds WHERE payment_id = ?", [payment.id]);
-    const cents = Number(totals.s);
-    if (!cents) return;
-    if (cents > Number(payment.amount_cents)) throw new Error("Refund total exceeds payment");
-    const status = cents >= Number(payment.amount_cents) ? "refunded" : "partially_refunded";
-    const changed = await dbRun("UPDATE orders SET payment_status = ? WHERE id = ? AND stripe_payment_intent_id = ? AND payment_status != 'refunded' AND payment_status != ?", [status, payment.order_id, ch.payment_intent, status]);
-    if (changed.changes) {
-      await DEPS.logOrderEvent?.(payment.order_id, "refunded", JSON.stringify({ cents }));
-      await DEPS.emitOrderById?.(payment.order_id, "refund_created", { refunded_cents: cents, status });
-    }
+    await REFUNDS.handleCharge(event.data.object);
+  } else if (["refund.created", "refund.updated", "refund.failed"].includes(t)) {
+    await REFUNDS.handleRefund(event.data.object);
   }
 }
 
@@ -292,6 +270,14 @@ async function handleStripeEvent(event) {
 async function mountPayments(app, deps) {
   DEPS = deps;
   await initSchema(deps);
+  REFUNDS = createRefundService({
+    ...deps, getStripe,
+    notifyRefund: async (orderId, result) => {
+      await deps.logOrderEvent?.(orderId, "refunded", JSON.stringify({ cents: result.total }));
+      await deps.emitOrderById?.(orderId, "refund_created", { refunded_cents: result.total, status: result.status });
+    },
+  });
+  await REFUNDS.init();
 
   const { requireAdmin, rateLimit } = deps;
   const paymentLimiter = rateLimit({ windowMs: 60 * 1000, max: 20, keyPrefix: "pay" });
@@ -396,37 +382,23 @@ async function mountPayments(app, deps) {
     }
   });
 
-  // Admin refund
+  // One durable request id identifies one administrator intention, including retries.
   app.post("/api/admin/orders/:id/refund", requireAdmin, async (req, res) => {
     try {
-      const stripe = getStripe();
-      if (!stripe) return res.status(503).json({ error: "Stripe non configuré" });
-      const orderId = parseInt(req.params.id, 10);
-      const payment = await dbGet("SELECT * FROM payments WHERE order_id = ? AND status = 'succeeded' ORDER BY id DESC LIMIT 1", [orderId]);
-      if (!payment) return res.status(404).json({ error: "Aucun paiement remboursable trouvé" });
-      const refundedRow = await dbGet("SELECT COALESCE(SUM(amount_cents),0) s FROM refunds WHERE order_id = ?", [orderId]);
-      const already = Number(refundedRow.s);
-      const max = Number(payment.amount_cents) - already;
-      const askedAmount = req.body && req.body.amount != null ? Math.round(Number(req.body.amount) * 100) : max;
-      if (!Number.isSafeInteger(askedAmount) || askedAmount <= 0) return res.status(400).json({ error: "Montant invalide" });
-      if (askedAmount > max) return res.status(400).json({ error: `Montant maximum remboursable : ${(max / 100).toFixed(2)} $` });
-      const refund = await stripe.refunds.create({
-        payment_intent: payment.stripe_payment_intent_id,
-        amount: askedAmount,
-        reason: req.body && req.body.reason ? "requested_by_customer" : undefined,
-        metadata: { admin_reason: (req.body && req.body.reason) ? String(req.body.reason).slice(0, 200) : "" },
+      const result = await REFUNDS.refundOrder({
+        orderId: /^[1-9][0-9]*$/.test(req.params.id) ? Number(req.params.id) : NaN,
+        requestId: req.header("Idempotency-Key"),
+        amount: req.body?.amount,
+        reason: req.body?.reason,
       });
-      await dbRun("INSERT INTO refunds (payment_id, order_id, stripe_refund_id, amount_cents, reason) VALUES (?,?,?,?,?)",
-        [payment.id, orderId, refund.id, refund.amount, req.body && req.body.reason ? String(req.body.reason).slice(0, 200) : null]);
-      const totalAfter = already + askedAmount;
-      const newStatus = totalAfter >= Number(payment.amount_cents) ? "refunded" : "partially_refunded";
-      await dbRun("UPDATE orders SET payment_status = ? WHERE id = ?", [newStatus, orderId]);
-      DEPS.logOrderEvent && DEPS.logOrderEvent(orderId, "refunded", JSON.stringify({ cents: askedAmount, by: "admin" }));
-      DEPS.emitOrderById && DEPS.emitOrderById(orderId, "refund_created", { refunded_cents: askedAmount, status: newStatus });
-      res.json({ ok: true, refund_id: refund.id, amount_cents: askedAmount, status: newStatus });
+      res.json(result);
     } catch (e) {
-      console.error("[pay] refund", e);
-      res.status(500).json({ error: e.message || "Erreur remboursement" });
+      const status = e.statusCode || 503;
+      if (!e.statusCode) console.error("[pay] refund result requires reconciliation", e.message);
+      res.status(status).json({
+        error: e.statusCode ? e.message : "Résultat à confirmer. Réessayez la même demande; aucun nouveau remboursement ne sera créé.",
+        code: e.code || "REFUND_UNCONFIRMED",
+      });
     }
   });
 
