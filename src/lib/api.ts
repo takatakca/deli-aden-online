@@ -1,5 +1,6 @@
 // MochaHost backend API client. All calls go to the Express server in server.cjs.
 // In dev/preview, /api/* will fail (no Express running) — this is expected.
+import { coordinateRefundAttempt } from "./refund-attempt";
 
 export type CartItemPayload = {
   itemId: string;
@@ -42,7 +43,8 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
     const msg =
       (body && typeof body === "object" && "error" in body && (body as { error: string }).error) ||
       (typeof body === "string" ? body : `HTTP ${res.status}`);
-    throw new Error(String(msg));
+    const code = body && typeof body === "object" && "code" in body ? String(body.code) : undefined;
+    throw Object.assign(new Error(String(msg)), { status: res.status, code });
   }
   return body as T;
 }
@@ -207,11 +209,19 @@ export const api = {
     return result;
   },
 
-  adminRefundOrder: (password: string, orderId: number, opts: { amount?: number; reason?: string } = {}) =>
-    request<{ ok: true; refund_id: string; amount_cents: number; status: string }>(
-      `/api/admin/orders/${orderId}/refund`,
-      { method: "POST", headers: adminHeaders(password), body: JSON.stringify(opts) }
-    ),
+  adminRefundOrder: async (password: string, orderId: number, opts: { amount?: number; reason?: string } = {}) => {
+    return coordinateRefundAttempt(window.localStorage, navigator.locks, orderId, opts.amount, opts.reason, async attempt => {
+      const result = await request<{
+        ok: true; request_id: string; refund_id: string | null; amount_cents: number;
+        status: string; refund_status: string;
+      }>(
+        `/api/admin/orders/${orderId}/refund`,
+        { method: "POST", headers: { ...adminHeaders(password), "Idempotency-Key": attempt.id },
+          body: JSON.stringify({ amount: opts.amount, reason: attempt.reason }) },
+      );
+      return result;
+    });
+  },
 
   adminOrderPayments: (password: string, orderId: number) =>
     request<{ payments: PaymentRow[]; refunds: RefundRow[] }>(`/api/admin/orders/${orderId}/payments`, { headers: adminHeaders(password) }),
@@ -681,7 +691,7 @@ export type AdminOrder = {
   picked_up_at?: string | null;
   delivered_at?: string | null;
   // Phase 3 payments
-  payment_status?: "unpaid" | "pending" | "paid" | "failed" | "refunded" | "partially_refunded";
+  payment_status?: "unpaid" | "pending" | "paid" | "failed" | "refunded" | "partially_refunded" | "refund_review";
   stripe_payment_intent_id?: string | null;
   coupon_code?: string | null;
   discount?: number;

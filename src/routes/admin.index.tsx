@@ -12,6 +12,7 @@ import { RefreshCw, Printer, Search, Download, History, StickyNote, RotateCcw } 
 import { toast } from "sonner";
 import { PASSWORD_KEY, playChime, STATUS_LABELS, STATUS_COLORS } from "@/lib/admin-shared";
 import { connectAdminEvents, type RealtimeConnection } from "@/lib/realtime";
+import { pendingRefundAttempt } from "@/lib/refund-attempt";
 
 export const Route = createFileRoute("/admin/")({
   component: OrdersPage,
@@ -54,6 +55,7 @@ function OrdersPage() {
   const [historyEvents, setHistoryEvents] = useState<OrderEvent[]>([]);
   const [printOrder, setPrintOrder] = useState<AdminOrder | null>(null);
   const lastTopIdRef = useRef<number | null>(null);
+  const refundsInFlightRef = useRef(new Set<number>());
 
   const counters = useMemo(() => {
     const c = { new: 0, preparing: 0, ready: 0, dispatched: 0 };
@@ -138,17 +140,26 @@ function OrdersPage() {
   };
 
   const onRefund = async (o: AdminOrder) => {
+    if (refundsInFlightRef.current.has(o.id)) return;
+    let pending;
+    try { pending = pendingRefundAttempt(window.localStorage, o.id); }
+    catch { toast.error("Impossible de relire les demandes précédentes. Aucun remboursement envoyé."); return; }
     const max = Number(o.total) - Number(o.discount || 0);
-    const input = window.prompt(`Montant à rembourser ($) — max ${max.toFixed(2)}`, max.toFixed(2));
+    const input = window.prompt(pending ? "Montant de la demande à reprendre ($)" : `Montant à rembourser ($) — max ${max.toFixed(2)}`,
+      pending?.amountCents != null ? (pending.amountCents / 100).toFixed(2) : max.toFixed(2));
     if (input === null) return;
     const amount = Number(input);
     if (!Number.isFinite(amount) || amount <= 0) { toast.error("Montant invalide"); return; }
-    const reason = window.prompt("Raison (optionnel) ?", "") || undefined;
+    const reason = window.prompt("Raison (optionnel) ?", pending?.reason || "") || undefined;
+    refundsInFlightRef.current.add(o.id);
     try {
       const r = await api.adminRefundOrder(password, o.id, { amount, reason });
       setOrders((arr) => arr.map((x) => x.id === o.id ? { ...x, payment_status: r.status as AdminOrder["payment_status"] } : x));
-      toast.success(`Remboursement effectué (${(r.amount_cents / 100).toFixed(2)} $)`);
+      if (r.refund_status === "succeeded") toast.success(`Remboursement effectué (${(r.amount_cents / 100).toFixed(2)} $)`);
+      else if (["failed", "canceled"].includes(r.refund_status)) toast.error("Le remboursement a échoué ou a été annulé.");
+      else toast.info("Remboursement en attente. Reprenez la même demande pour vérifier son résultat.");
     } catch (err) { toast.error(err instanceof Error ? err.message : "Erreur"); }
+    finally { refundsInFlightRef.current.delete(o.id); }
   };
 
   const openPrint = (o: AdminOrder) => { setPrintOrder(o); setTimeout(() => window.print(), 50); };
@@ -334,6 +345,7 @@ const PAYMENT_BADGE: Record<string, { label: string; cls: string }> = {
   failed:               { label: "Paiement échoué", cls: "bg-destructive text-destructive-foreground" },
   refunded:             { label: "Remboursée",      cls: "bg-indigo-600 text-white" },
   partially_refunded:   { label: "Partiel. remb.", cls: "bg-indigo-400 text-white" },
+  refund_review:        { label: "Remboursement à vérifier", cls: "bg-amber-500 text-black" },
 };
 
 function OrderCard({
