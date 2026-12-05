@@ -4,9 +4,8 @@
 const REFUND_STATUSES = new Set(["succeeded", "pending", "requires_action", "failed", "canceled"]);
 // Stripe may prune API-v1 keys after 24h. Stop blind POST retries before that boundary.
 const SAFE_RETRY_MS = 23 * 60 * 60 * 1000;
-const get = (sql, params = []) => ({ kind: "get", sql, params });
-const all = (sql, params = []) => ({ kind: "all", sql, params });
-const run = (sql, params = []) => ({ kind: "run", sql, params });
+const { createTransaction, get, all, run } = require("./server-transaction.cjs");
+const { createPaymentOutbox } = require("./server-payment-outbox.cjs");
 
 function failure(message, statusCode = 503, code = "REFUND_UNCONFIRMED") {
   return Object.assign(new Error(message), { statusCode, code });
@@ -42,46 +41,14 @@ async function listRefunds(stripe, filter) {
 }
 
 function createRefundService(deps) {
-  const { kind, mysqlPool, sqliteDb, getStripe, notifyRefund } = deps;
+  const { kind, getStripe } = deps;
+  const outbox = deps.outbox || createPaymentOutbox(deps);
+  const db = createTransaction(deps);
   const now = deps.now || Date.now;
   const lock = kind === "mysql" ? " FOR UPDATE" : "";
 
-  // A generator keeps SQLite transactions entirely synchronous; MySQL uses one pinned connection.
-  async function db(factory, write = false) {
-    if (kind !== "mysql") {
-      const execute = () => {
-        const iterator = factory();
-        let step = iterator.next();
-        while (!step.done) {
-          const op = step.value;
-          const statement = sqliteDb.prepare(op.sql);
-          const value = op.kind === "get" ? statement.get(...op.params) || null
-            : op.kind === "all" ? statement.all(...op.params) : statement.run(...op.params);
-          step = iterator.next(value);
-        }
-        return step.value;
-      };
-      return write ? sqliteDb.transaction(execute).immediate() : execute();
-    }
-    const conn = await mysqlPool.getConnection();
-    try {
-      if (write) await conn.beginTransaction();
-      const iterator = factory();
-      let step = iterator.next();
-      while (!step.done) {
-        const op = step.value;
-        const [rows] = await conn.query(op.sql, op.params);
-        step = iterator.next(op.kind === "get" ? rows[0] || null : rows);
-      }
-      if (write) await conn.commit();
-      return step.value;
-    } catch (error) {
-      if (write) await conn.rollback();
-      throw error;
-    } finally { conn.release(); }
-  }
-
   async function init() {
+    await outbox.init();
     const columns = "request_id VARCHAR(80) NOT NULL, order_id BIGINT NOT NULL, payment_id BIGINT NOT NULL, " +
       "requested_amount_cents BIGINT NULL, amount_cents BIGINT NOT NULL, reason VARCHAR(200) NOT NULL, " +
       "state VARCHAR(30) NOT NULL, stripe_refund_id VARCHAR(120) NULL, created_at_ms BIGINT NOT NULL, " +
@@ -139,8 +106,14 @@ function createRefundService(deps) {
           yield run("UPDATE refund_requests SET state = 'review' WHERE payment_id = ? AND stripe_refund_id = ?",
             [payment.id, previous.stripe_refund_id]);
         }
-        return { review: true, total: yield* totalFor(payment), status: "refund_review", inserted: 0 };
+        const total = yield* totalFor(payment);
+        if (current.order_payment_status !== "refund_review") {
+          yield* outbox.enqueue({ source: "refund-review:" + payment.id, orderId: payment.order_id,
+            type: "refund_review", payload: { refunded_cents: total, status: "refund_review" } });
+        }
+        return { review: true, total, status: "refund_review", inserted: 0 };
       }
+      const insertedIds = [];
       let inserted = 0;
       for (const refund of refunds) {
         const requestId = refund.metadata?.deli_refund_request || "";
@@ -162,6 +135,7 @@ function createRefundService(deps) {
           yield run("INSERT INTO refunds (payment_id, order_id, stripe_refund_id, amount_cents, reason) VALUES (?,?,?,?,?)",
             [payment.id, payment.order_id, refund.id, refund.amount, refund.reason || null]);
           inserted++;
+          insertedIds.push(refund.id);
         }
       }
       const total = yield* totalFor(payment);
@@ -170,10 +144,16 @@ function createRefundService(deps) {
         yield run("UPDATE orders SET payment_status = ? WHERE id = ? AND stripe_payment_intent_id = ? " +
           "AND payment_status != 'refunded'", [status, payment.order_id, payment.stripe_payment_intent_id]);
       }
+      if (inserted) {
+        const delta = refunds.filter(refund => insertedIds.includes(refund.id)).reduce((sum, refund) => sum + refund.amount, 0);
+        yield* outbox.enqueue({ source: "refund:" + payment.id + ":" + insertedIds.sort().join(","),
+          orderId: payment.order_id, type: "refund_created", payload: { refunded_cents: total, amount_cents: delta, status } });
+      }
       return { total, status, inserted };
     }, true);
-    // The global notification outbox remains a separate launch gate.
-    if (result.inserted) await notifyRefund?.(payment.order_id, result);
+    // Dispatch after commit only. A drain failure retains the durable intent;
+    // it must not make the caller send a new financial request.
+    if (!deps.outboxWorker) await outbox.flush().catch(() => console.error("[payment-outbox] refund notification retained"));
     return result;
   }
 

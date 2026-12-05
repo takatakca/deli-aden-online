@@ -160,25 +160,25 @@ function createSms(dbApi) {
   }
 
   // Fire customer SMS if opted in. Non-blocking helper.
-  function notifyCustomer(order, type) {
-    if (!order) return;
+  async function notifyCustomer(order, type) {
+    if (!order) return { ok: false, reason: "missing_order" };
     const optIn = order.sms_opt_in === true || order.sms_opt_in === 1 || order.sms_opt_in === "1";
-    if (!optIn) return;
-    if (!order.customer_phone) return;
+    if (!optIn) return { ok: false, reason: "not_opted_in" };
+    if (!order.customer_phone) return { ok: false, reason: "invalid_phone" };
     const body = templateFor(type, order);
-    send({ orderId: order.id, to: order.customer_phone, type, body })
-      .catch((e) => console.error("[sms] notifyCustomer", e.message));
+    return send({ orderId: order.id, to: order.customer_phone, type, body })
+      .catch(() => ({ ok: false, error: "sms_outcome_unknown" }));
   }
 
-  function notifyAdmin(order, type, extra) {
-    if (!ADMIN_PHONE) return;
+  async function notifyAdmin(order, type, extra) {
+    if (!ADMIN_PHONE) return { ok: false, reason: "admin_phone_not_configured" };
     const num = order && order.order_number ? order.order_number : "";
     let body = `Deli Aden ADMIN — ${type} ${num}`;
     if (type === "new_order") body = `Deli Aden — NOUVELLE commande ${num} (${order.customer_name}, ${order.total ? order.total.toFixed(2) + "$" : ""})`;
     else if (type === "payment_failed") body = `Deli Aden — paiement ÉCHOUÉ ${num}`;
     else if (type === "unassigned_ready") body = `Deli Aden — commande PRÊTE ${num} sans livreur (>${extra?.minutes || 10} min)`;
-    send({ orderId: order && order.id, to: ADMIN_PHONE, type: "admin_" + type, body, force: true })
-      .catch((e) => console.error("[sms] notifyAdmin", e.message));
+    return send({ orderId: order && order.id, to: ADMIN_PHONE, type: "admin_" + type, body, force: true })
+      .catch(() => ({ ok: false, error: "sms_outcome_unknown" }));
   }
 
   // Admin log queries

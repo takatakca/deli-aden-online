@@ -1559,6 +1559,7 @@ if (fs.existsSync(DIST_DIR)) {
 // Bootstrap + graceful shutdown
 // =====================================================================
 let server;
+let paymentOutbox;
 (async () => {
   try { await dbApi.init(); } catch (e) { console.error("[db] init failed", e); process.exit(1); }
   await loadSettings();
@@ -1573,48 +1574,22 @@ let server;
   }
   // Phase 3 — Stripe payments + coupons (must mount BEFORE the SPA fallback at /*).
   try {
-    await mountPayments(app, {
+    paymentOutbox = await mountPayments(app, {
       kind: dbApi.kind, mysqlPool, sqliteDb, rateLimit, dbApi, requireAdmin,
       buildOrderPayload,
       makeOrderViewToken,
       getSettings: () => SETTINGS,
-      logOrderEvent,
+      outboxWorker: true,
       attachCustomerByToken: async (token, orderId) => {
         const payload = verifyCustomerToken(token);
         if (payload && payload.sub && typeof dbApi.attachOrderToCustomer === "function") {
           await dbApi.attachOrderToCustomer(orderId, parseInt(payload.sub, 10));
         }
       },
-      // Realtime hooks used by Stripe webhook + admin refund route
       emitAdmin: (event, data) => realtime.emitAdmin(event, data),
-      emitOrderById: async (orderId, event, data) => {
-        try {
-          const row = await dbApi.getOrderById(orderId);
-          if (!row) return;
-          realtime.emitAdmin(event, { order_id: orderId, order_number: row.order_number, ...data });
-          const safe = { order_number: row.order_number, status: row.status, payment_status: row.payment_status || null };
-          const publicEvent = event === "refund_created" ? "payment_status_changed"
-                           : event === "payment_failed" ? "payment_status_changed"
-                           : event === "payment_succeeded" ? "payment_status_changed"
-                           : event;
-          realtime.emitOrder(row.order_number, publicEvent, { ...safe, kind: event });
-          // TAKATAK merchant relay for payment lifecycle (no payment secrets)
-          try {
-            const o = rowToOrder(row);
-            if (event === "payment_succeeded") {
-              takatak.enqueue("merchant.payment.succeeded", { order: o, payment: { amount: o.total, status: "succeeded" } }, row.order_number);
-            } else if (event === "refund_created") {
-              takatak.enqueue("merchant.refund.created", { order: o, refund: { amount: (data && data.amount) || null, reason: (data && data.reason) || null } }, row.order_number);
-            }
-          } catch (_) {}
-          // Phase 5 — SMS on payment events
-          try {
-            const o = rowToOrder(row);
-            if (event === "payment_succeeded") sms.notifyCustomer(o, "payment_succeeded");
-            else if (event === "payment_failed") { sms.notifyCustomer(o, "payment_failed"); sms.notifyAdmin(o, "payment_failed"); }
-          } catch (_) {}
-        } catch (_) {}
-      },
+      paymentEventHandlers: require("./server-payment-handlers.cjs").createPaymentEventHandlers({
+        dbApi, rowToOrder, sms, realtime, takatak,
+      }),
 
     });
   } catch (e) {
@@ -1654,6 +1629,8 @@ async function shutdown(signal) {
     if (server) await new Promise((r) => server.close(r));
     if (transporter) { try { transporter.close(); } catch (_) {} }
     try { realtime.shutdown(); } catch (_) {}
+    if (paymentOutbox) await paymentOutbox.stop();
+    takatak.stop();
     await dbApi.close();
     clearTimeout(timeout);
     console.log("[server] clean shutdown complete");
