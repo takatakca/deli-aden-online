@@ -1,6 +1,14 @@
 # DELIADEN.CA — Agent handoff
 
-## Current checkpoint — 2026-12-05 — Taktak Codex remboursements — ChatGPT Work
+## Current checkpoint — 2026-12-05 — Taktak Codex payment outbox
+
+Continuation claim: [foodhubca #105, comment 7445933269](https://github.com/takatakca/foodhubca/issues/105#issuecomment-7445933269). PR #6 is merged at `84e4e66d`; main and open PRs were rechecked before work. Payment/refund state, audit history and per-channel delivery intentions now commit together. The operational worker resumes persisted events, separates realtime/merchant/SMS receipts, deduplicates merchant handoff and keeps uncertain SMS outcomes in review without an automatic second send. See [PAYMENT_OUTBOX.md](PAYMENT_OUTBOX.md) for semantics, rollout and historical reconciliation.
+
+Local Node22 build/TypeScript and lint pass (0 errors, 28 existing warnings). The full suite has 50 passing tests and three MySQL suites skipped locally because MySQL/Docker is unavailable. The existing CI MySQL8.4 service must run all of them, together with the actual packaged container, on the final candidate. No real provider calls, live ordering activation or production publication occurred. The live application, persistent DB/restore, actual provider subscriptions/transactions, restaurant operations, general order-event messaging and TAKATAK identity/ingestion contract still require their own receipts.
+
+Next: exact-head CI, coordination review, merge and receipt of the deployed revision; no commercial finalization claim from this implementation alone.
+
+## Historical checkpoint — 2026-12-05 06:45 UTC — Taktak Codex remboursements — ChatGPT Work
 
 This checkpoint updates only refunds on main `bfdd274847d51738d8fd704852aa6581fb47d87b`. The coordination claim is [foodhubca #105, comment 7433239718](https://github.com/takatakca/foodhubca/issues/105#issuecomment-7433239718). No other Deli PR or matching active claim was found before this work. No real refund, provider setting, database, DNS or commercial activation was performed.
 

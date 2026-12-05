@@ -4,6 +4,8 @@
 // ============================================================
 "use strict";
 const { createRefundService } = require("./server-refunds.cjs");
+const { createTransaction, get, run } = require("./server-transaction.cjs");
+const { createPaymentOutbox } = require("./server-payment-outbox.cjs");
 
 let stripeInstance = null;
 function getStripe() {
@@ -18,6 +20,7 @@ function getStripe() {
 // deps populated by mountPayments(); webhookHandler() reads them lazily at request time.
 let DEPS = null;
 let REFUNDS = null;
+let OUTBOX = null;
 
 // ---------- Schema ----------
 async function initSchema({ kind, mysqlPool, sqliteDb }) {
@@ -220,45 +223,42 @@ function webhookHandler() {
   };
 }
 
-// Never trust metadata alone: only a locally created, bound intent may change an order.
-async function boundPayment(pi) {
-  const rawId = pi.metadata && pi.metadata.order_id;
-  if (!rawId) return null; // Other products may share the Stripe account.
-  if (!/^[1-9][0-9]*$/.test(rawId)) throw new Error("Invalid payment order binding");
-  const payment = await dbGet("SELECT * FROM payments WHERE stripe_payment_intent_id = ?", [pi.id]);
-  const order = await dbGet("SELECT * FROM orders WHERE id = ?", [Number(rawId)]);
-  if (!payment || !order) throw new Error("Payment binding not yet persisted");
-  if (Number(payment.order_id) !== Number(order.id) || order.stripe_payment_intent_id !== pi.id ||
-      Number(payment.amount_cents) !== Math.round(Number(order.total) * 100) ||
-      Number(pi.amount) !== Number(payment.amount_cents) || pi.currency !== payment.currency || pi.currency !== "cad") {
-    throw new Error("Payment order/amount/currency mismatch");
-  }
-  return { payment, order };
-}
+// Never trust metadata alone. Lock the locally bound rows while changing their
+// state and writing both the audit log and durable delivery intent.
 async function handleStripeEvent(event) {
   const t = event.type;
   if (t === "payment_intent.succeeded" || t === "payment_intent.payment_failed") {
     const pi = event.data.object;
-    const bound = await boundPayment(pi);
-    if (!bound) return;
-    const { payment, order } = bound;
-    if (t === "payment_intent.succeeded") {
-      if (Number(pi.amount_received) !== Number(payment.amount_cents)) throw new Error("Payment not fully received");
-      // A replay must not overwrite a refund or notify the customer twice.
-      await dbRun("UPDATE payments SET status = 'succeeded', stripe_charge_id = ?, raw_event_json = ? WHERE id = ?",
-        [typeof pi.latest_charge === "string" ? pi.latest_charge : null, JSON.stringify(event).slice(0, 60000), payment.id]);
-      const changed = await dbRun("UPDATE orders SET payment_status = 'paid' WHERE id = ? AND stripe_payment_intent_id = ? AND payment_status IN ('unpaid','pending','failed')", [order.id, pi.id]);
-      if (changed.changes) {
-        await DEPS.logOrderEvent?.(order.id, "payment_succeeded", JSON.stringify({ pi: pi.id, amount: pi.amount }));
-        await DEPS.emitOrderById?.(order.id, "payment_succeeded", { amount_cents: pi.amount });
+    const rawId = pi.metadata && pi.metadata.order_id;
+    if (!rawId) return; // Other products may share the Stripe account.
+    if (!/^[1-9][0-9]*$/.test(rawId)) throw new Error("Invalid payment order binding");
+    const db = createTransaction(DEPS);
+    const lock = DEPS.kind === "mysql" ? " FOR UPDATE" : "";
+    await db(function* () {
+      const bound = yield get("SELECT p.*, o.total AS order_total, o.stripe_payment_intent_id AS order_intent, " +
+        "o.payment_status AS order_payment_status FROM payments p JOIN orders o ON o.id=p.order_id " +
+        "WHERE p.stripe_payment_intent_id=? AND o.id=?" + lock, [pi.id, Number(rawId)]);
+      if (!bound) throw new Error("Payment binding not yet persisted");
+      if (bound.order_intent !== pi.id || Number(bound.amount_cents) !== Math.round(Number(bound.order_total) * 100) ||
+          Number(pi.amount) !== Number(bound.amount_cents) || pi.currency !== bound.currency || pi.currency !== "cad") {
+        throw new Error("Payment order/amount/currency mismatch");
       }
-    } else {
-      const changed = await dbRun("UPDATE orders SET payment_status = 'failed' WHERE id = ? AND stripe_payment_intent_id = ? AND payment_status IN ('unpaid','pending')", [order.id, pi.id]);
-      if (changed.changes) {
-        await DEPS.logOrderEvent?.(order.id, "payment_failed", null);
-        await DEPS.emitOrderById?.(order.id, "payment_failed", {});
+      if (t === "payment_intent.succeeded") {
+        if (Number(pi.amount_received) !== Number(bound.amount_cents)) throw new Error("Payment not fully received");
+        yield run("UPDATE payments SET status='succeeded', stripe_charge_id=?, raw_event_json=? WHERE id=?",
+          [typeof pi.latest_charge === "string" ? pi.latest_charge : null, JSON.stringify(event).slice(0, 60000), bound.id]);
+        if (["unpaid", "pending", "failed"].includes(bound.order_payment_status)) {
+          yield run("UPDATE orders SET payment_status='paid' WHERE id=?", [bound.order_id]);
+          yield* OUTBOX.enqueue({ source: "payment-succeeded:" + pi.id, orderId: bound.order_id,
+            type: "payment_succeeded", payload: { amount_cents: pi.amount } });
+        }
+      } else if (["unpaid", "pending"].includes(bound.order_payment_status)) {
+        yield run("UPDATE orders SET payment_status='failed' WHERE id=?", [bound.order_id]);
+        yield* OUTBOX.enqueue({ source: "payment-failed:" + pi.id, orderId: bound.order_id,
+          type: "payment_failed", payload: {} });
       }
-    }
+    }, true);
+    if (!DEPS.outboxWorker) await OUTBOX.flush().catch(() => console.error("[payment-outbox] notification retained"));
   } else if (t === "charge.refunded") {
     await REFUNDS.handleCharge(event.data.object);
   } else if (["refund.created", "refund.updated", "refund.failed"].includes(t)) {
@@ -270,17 +270,23 @@ async function handleStripeEvent(event) {
 async function mountPayments(app, deps) {
   DEPS = deps;
   await initSchema(deps);
-  REFUNDS = createRefundService({
-    ...deps, getStripe,
-    notifyRefund: async (orderId, result) => {
-      await deps.logOrderEvent?.(orderId, "refunded", JSON.stringify({ cents: result.total }));
-      await deps.emitOrderById?.(orderId, "refund_created", { refunded_cents: result.total, status: result.status });
-    },
-  });
+  OUTBOX = createPaymentOutbox({ ...deps, paymentEventHandlers: deps.paymentEventHandlers || {
+    realtime: deps.emitOrderById ? async event => {
+      await deps.emitOrderById(event.orderId, event.type, { ...event.payload, event_key: event.key });
+      return { state: "delivered" };
+    } : undefined,
+  } });
+  await OUTBOX.init();
+  REFUNDS = createRefundService({ ...deps, getStripe, outbox: OUTBOX });
   await REFUNDS.init();
 
   const { requireAdmin, rateLimit } = deps;
   const paymentLimiter = rateLimit({ windowMs: 60 * 1000, max: 20, keyPrefix: "pay" });
+
+  app.get("/api/admin/payments/outbox", requireAdmin, async (_req, res) => {
+    try { res.json(await OUTBOX.diagnostics()); }
+    catch (_) { res.status(503).json({ error: "Notification diagnostics unavailable" }); }
+  });
 
   app.get("/api/payments/config", (_req, res) => {
     res.json({
@@ -460,7 +466,9 @@ async function mountPayments(app, deps) {
     } catch (e) { console.error(e); res.status(500).json({ error: "Erreur" }); }
   });
 
+  if (deps.outboxWorker) OUTBOX.start();
   console.log("[payments] Stripe routes mounted (configured:", Boolean(process.env.STRIPE_SECRET_KEY), ")");
+  return OUTBOX;
 }
 
 module.exports = { mountPayments, webhookHandler };

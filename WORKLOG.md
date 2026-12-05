@@ -1,5 +1,7 @@
 # Work log
 
+- 2026-12-05 | Taktak Codex Deli outbox @ Work | codex/durable-payment-outbox-20261205 → PR #7 | code complete; exact-head CI/review pending | Commit payment/refund state and notification intent atomically; recover after restart with durable per-channel receipts and no blind SMS retries | Next: final-head MySQL/container CI and coordination review; first CI caught and corrected a fixture column-list error, no gate weakened
+
 - 2026-12-05 | Taktak Codex remboursements @ Work | codex/refund-reconciliation-20261205 → PR #6 | PR #6; CI/review pending | Paginated reconciliation, durable refund attempts, browser restart/tab coordination and persistent late-status review; Node22 build/lint and 41 local tests pass | Next: final-head MySQL/container CI and coordination review before merge; commercial gate remains closed
 
 - 2026-11-07 | Codex — ChatGPT Work | codex/native-healthcheck-20261107 | code complete; CI/native verification pending | Repair native Coolify healthcheck: image built successfully but platform curl/wget probe failed because runtime tools are absent | Next: add curl, prove the platform probe in container CI, merge and verify pinned native preview; commercial gates stay closed

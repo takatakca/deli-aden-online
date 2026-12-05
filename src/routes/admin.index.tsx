@@ -93,7 +93,7 @@ function OrdersPage() {
     let rt: RealtimeConnection | null = null;
     let pollFallback: ReturnType<typeof setInterval> | null = null;
     rt = connectAdminEvents(password, (ev) => {
-      if (ev === "order_created" || ev === "order_status_changed" || ev === "order_assigned" || ev === "order_delivered" || ev === "payment_succeeded" || ev === "payment_failed" || ev === "refund_created") {
+      if (ev === "order_created" || ev === "order_status_changed" || ev === "order_assigned" || ev === "order_delivered" || ev === "payment_succeeded" || ev === "payment_failed" || ev === "refund_created" || ev === "refund_review") {
         fetchOrders();
       }
     }, {

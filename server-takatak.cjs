@@ -17,6 +17,7 @@
 // Admin diagnostics: GET /api/admin/integrations/takatak (never returns the key)
 // =====================================================================
 
+const { createTransaction, get, run } = require("./server-transaction.cjs");
 const PROVIDER = "takatak";
 const ENABLED = String(process.env.TAKATAK_INTEGRATION_ENABLED || "").toLowerCase() === "true";
 const BASE_URL = (process.env.TAKATAK_API_BASE_URL || "").replace(/\/+$/, "");
@@ -149,6 +150,12 @@ function createTakatak({ dbApi }) {
       )`);
       sqlite().exec("CREATE INDEX IF NOT EXISTS idx_int_status ON integration_events(provider, status)");
     }
+    const db = createTransaction({ kind: dbApi.kind, mysqlPool: pool(), sqliteDb: sqlite() });
+    await db(function* () {
+      yield run("CREATE TABLE IF NOT EXISTS payment_merchant_handoffs (" +
+        "event_key VARCHAR(64) PRIMARY KEY, integration_event_id BIGINT NOT NULL)" +
+        (dbApi.kind === "mysql" ? " ENGINE=InnoDB DEFAULT CHARSET=utf8mb4" : ""));
+    });
     startWorker();
   }
 
@@ -174,6 +181,29 @@ function createTakatak({ dbApi }) {
     } catch (e) {
       console.warn("[takatak] enqueue failed (ignored):", e.message);
     }
+  }
+
+  // Payment outbox only: the local integration event and its source receipt
+  // commit together. A crash after handoff cannot enqueue a second provider job.
+  async function enqueuePayment(event, event_type, data, external_id) {
+    if (!ENABLED) return { state: "blocked", reason: "integration_disabled" };
+    if (!configured()) return { state: "blocked", reason: "integration_not_configured" };
+    if (!EVENT_TYPES.includes(event_type)) throw new Error("Unsupported payment integration event");
+    const payload = safePayload(event_type, data);
+    payload.occurred_at = new Date(event.occurredAtMs).toISOString();
+    const db = createTransaction({ kind: dbApi.kind, mysqlPool: pool(), sqliteDb: sqlite() });
+    const id = await db(function* () {
+      const previous = yield get("SELECT integration_event_id FROM payment_merchant_handoffs WHERE event_key=?" +
+        (dbApi.kind === "mysql" ? " FOR UPDATE" : ""), [event.key]);
+      if (previous) return previous.integration_event_id;
+      const result = yield run("INSERT INTO integration_events " +
+        "(provider,event_type,external_id,payload_json,status,next_retry_at) VALUES (?,?,?,?,?,?)",
+        [PROVIDER, event_type, String(external_id || "").slice(0, 80), JSON.stringify(payload), "pending", nowSqlite()]);
+      const eventId = result.insertId || Number(result.lastInsertRowid);
+      yield run("INSERT INTO payment_merchant_handoffs (event_key,integration_event_id) VALUES (?,?)", [event.key, eventId]);
+      return eventId;
+    }, true);
+    return { state: "handed_off", receipt: "integration_event:" + id };
   }
 
   function orderStatusEvent(status) {
@@ -378,7 +408,7 @@ function createTakatak({ dbApi }) {
     });
   }
 
-  return { init, mount, enqueue, emitOrderStatus, flush, stop, diagnostics, EVENT_TYPES };
+  return { init, mount, enqueue, enqueuePayment, emitOrderStatus, flush, stop, diagnostics, EVENT_TYPES };
 }
 
 module.exports = { createTakatak, EVENT_TYPES };
