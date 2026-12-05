@@ -193,15 +193,22 @@ test("production handlers honor current consent/status, acknowledge providers an
     customer_phone: "5145550100", customer_email: "synthetic@example.invalid", stripe_payment_intent_id: "pi_private" };
   const cfg = { enabled: true, configured: true };
   let smsCalls = 0;
+  let readUnavailable = true;
   const emitted = [];
   const merchant = [];
-  const handlers = createPaymentEventHandlers({ dbApi: { getOrderById: async () => row }, rowToOrder: r => r,
+  const handlers = createPaymentEventHandlers({ dbApi: { getOrderById: async () => {
+    if (readUnavailable) throw new Error("synthetic preflight outage");
+    return row;
+  } }, rowToOrder: r => r,
     sms: { config: () => cfg, notifyCustomer: async () => { smsCalls++; return { ok: true, sid: "SM" + "2".repeat(32) }; },
       notifyAdmin: async () => { smsCalls++; return { ok: false, error: "synthetic lost response" }; } },
     realtime: { emitAdmin() {}, emitOrder: (...args) => emitted.push(args) },
     takatak: { enqueuePayment: async (...args) => { merchant.push(args); return { state: "handed_off", receipt: "integration_event:1" }; } },
   });
   const event = { key: "stable", orderId: 1, type: "payment_succeeded", payload: { amount_cents: 1500 }, occurredAtMs: 1 };
+  assert.equal((await handlers.sms_customer(event)).state, "blocked");
+  assert.equal(smsCalls, 0, "a failed read before provider submission is safe to retry");
+  readUnavailable = false;
   assert.equal((await handlers.sms_customer(event)).reason, "not_opted_in");
   row.sms_opt_in = 1; cfg.configured = false;
   assert.equal((await handlers.sms_customer(event)).state, "blocked");

@@ -10,7 +10,9 @@ function createPaymentEventHandlers({ dbApi, rowToOrder, sms, realtime, takatak 
   // Reserved durably before any provider call. Uncertain provider acceptance
   // stays in review; it is never silently treated as permission to send again.
   async function deliverSms(event, admin) {
-    const row = await readOrder(event);
+    let row;
+    try { row = await readOrder(event); }
+    catch (_) { return { state: "blocked", reason: "order_temporarily_unavailable" }; }
     if (event.type === "payment_failed" && row.payment_status !== "failed") {
       return { state: "skipped", reason: "superseded_payment_failure" };
     }
