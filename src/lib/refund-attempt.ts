@@ -76,6 +76,7 @@ export async function coordinateRefundAttempt<T extends RefundResult>(
   if (!locks?.request) throw new Error("Ce navigateur ne permet pas de sécuriser la reprise. Aucun remboursement envoyé.");
   const observedCompletion = readLog(storage, orderId).completed?.id || null;
   return locks.request(storageKey(orderId), { mode: "exclusive" }, async () => {
+    const wasUncertain = readLog(storage, orderId).current !== null;
     const attempt = prepareRefundAttempt(storage, orderId, amount, reason, makeId, observedCompletion);
     try {
       const result = await send(attempt);
@@ -84,7 +85,9 @@ export async function coordinateRefundAttempt<T extends RefundResult>(
       }
       return result;
     } catch (error) {
-      if (error && typeof error === "object" && "code" in error && error.code === "REFUND_NOT_STARTED") {
+      // This response can prove only that this call did not start a refund. It cannot
+      // erase uncertainty about an earlier call whose successful response was lost.
+      if (!wasUncertain && error && typeof error === "object" && "code" in error && error.code === "REFUND_NOT_STARTED") {
         finishRefundAttempt(storage, orderId, attempt.id, false);
       }
       throw error;

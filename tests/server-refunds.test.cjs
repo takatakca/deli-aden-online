@@ -309,6 +309,9 @@ test("durable browser restart resumes an uncertain operation and concurrent tabs
     return { refund_status: "succeeded", id: attempt.id };
   };
   await assert.rejects(coordinateRefundAttempt(browserStorage(data), browserLocks(), 1, 5, "reason", send, randomUUID), /response lost/);
+  await assert.rejects(coordinateRefundAttempt(browserStorage(data), browserLocks(), 1, 5, "reason", async () => {
+    throw Object.assign(new Error("provider temporarily unavailable before this retry"), { code: "REFUND_NOT_STARTED" });
+  }, randomUUID), /temporarily unavailable/);
   // New JS objects represent a closed and reopened browser, with persistent localStorage.
   const resumed = await coordinateRefundAttempt(browserStorage(data), browserLocks(), 1, 5, "reason", send, randomUUID);
   assert.equal(effects.size, 1);
