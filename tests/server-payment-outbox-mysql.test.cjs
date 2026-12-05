@@ -31,7 +31,7 @@ test("MySQL payment outbox atomicity and worker claims (disposable service, synt
     requireAdmin: (_q, r) => r.sendStatus(401), rateLimit: () => (_q, _r, next) => next() };
   const mounted = await mountPayments(app, { ...baseDeps, outboxWorker: true });
   await mounted.stop();
-  await pool.query("INSERT INTO orders VALUES(1,15,'pending','pi_mysql_outbox')");
+  await pool.query("INSERT INTO orders(id,total,payment_status,stripe_payment_intent_id) VALUES(1,15,'pending','pi_mysql_outbox')");
   await pool.query("INSERT INTO payments(order_id,stripe_payment_intent_id,amount_cents,currency,status) VALUES(1,'pi_mysql_outbox',1500,'cad','pending')");
   const server = app.listen(0, "127.0.0.1");
   await new Promise(resolve => server.once("listening", resolve));
