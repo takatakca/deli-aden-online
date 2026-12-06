@@ -1,6 +1,6 @@
 # Work log
 
-- 2026-12-05 | Taktak — ChatGPT | codex/deli-aden-live-handoff-20261205 → PR pending | active | Reconciled main after PR #8/#9; exact main CI 47589247456 passed 61/61 and its release archive is retained. Rechecked production, DNS and commercial blockers; discovered the current persistence layer is MySQL/SQLite, not the required Coolify PostgreSQL | Next: implement and verify PostgreSQL production support before any deployment; then complete authorized Coolify, DNS, provider and restaurant acceptance. No deployment, external message, payment or provider change
+- 2026-12-05 | Taktak — ChatGPT | codex/deli-aden-live-handoff-20261205 → PR #11 | active; docs handoff CI pending | Reconciled main after PR #8/#9; exact main CI 47589247456 passed 61/61 and its release archive is retained. Rechecked production, DNS and commercial blockers; discovered the current persistence layer is MySQL/SQLite, not the required Coolify PostgreSQL | Next: implement and verify PostgreSQL production support before any deployment; then complete authorized Coolify, DNS, provider and restaurant acceptance. No deployment, external message, payment or provider change
 
 - 2026-12-05 | Codex — Taktak | codex/atomic-order-creation-20261205 | code complete, production blocked | Commit checkout, consent and history atomically in SQLite and MySQL. Regression checks cover rollback and parallel receipts | Verify branch and main CI. Public apex and www returned NXDOMAIN. Existing Coolify target requires sign-in
 
