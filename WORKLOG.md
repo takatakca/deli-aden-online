@@ -1,5 +1,7 @@
 # Work log
 
+- 2026-12-06 | ChatGPT — TAKATAK | codex/live-postgres-safety-gate-20261206 → new PR | live safety gate coded; CI pending | Fail closed if production operational ordering would run on unported MySQL/SQLite backend; add isolated regression tests; no provider calls, purchases, DNS or deployment | Next: full PostgreSQL persistence migration per issue #10, then LIVE-only approved acceptance with Matt per external send
+
 - 2026-12-05 | Codex — Taktak | codex/atomic-order-creation-20261205 | code complete, production blocked | Commit checkout, consent and history atomically in SQLite and MySQL. Regression checks cover rollback and parallel receipts | Verify branch and main CI. Public apex and www returned NXDOMAIN. Existing Coolify target requires sign-in
 
 - 2026-12-05 | Taktak Codex Deli publication @ Work | codex/retain-native-release-evidence-20261205 → PR on same branch | code complete; actual CI artifact receipt tracked in PR | Preserve the verified native application archive with SHA256, manifest and exact revision; clarify the existing Coolify publication path | Next: coordination review/merge, then exact main artifact and native operator handoff; no host, secret, database or commercial setting changed
