@@ -1,5 +1,27 @@
 # DELIADEN.CA — Agent handoff
 
+## Current checkpoint — 2026-12-06 — LIVE PostgreSQL fail-closed guard
+
+Main verified at `ae0e47e9bdb2238161d9302b18b297e540d467dc` before this branch; main CI run 47589247456 passed 61/61 with a native container and MySQL 8.4. Open PR #11 is a separate documentation-only coordination PR. This branch was created independently from main to avoid altering another agent's work. Google Drive search found folder DELIADEN.CA (only an accounting child folder visible), but no current operational handoff document under that folder; GitHub handoff remains authoritative.
+
+**Last task completed:** added `server-live-database-gate.cjs`, integrated it before `server.cjs` loads in `server-launch.cjs`, added `tests/live-database-gate.test.cjs`. Production `DELI_LIVE_ORDERING=true` fails closed rather than silently using MySQL/SQLite or trusting a configured `DATABASE_URL` before the PostgreSQL adapter exists. Non-operational preview and development behavior remain unchanged. This is a temporary blocker, not PostgreSQL implementation.
+
+**Current task:** get exact-head CI evidence for the new PR, then implement issue #10 PostgreSQL driver, migrations and full transactional behavior on a separately reviewed increment.
+
+**Files modified:** `server-live-database-gate.cjs`, `server-launch.cjs`, `tests/live-database-gate.test.cjs`, `WORKLOG.md`, `docs/AGENT_HANDOFF.md`.
+
+**Last verified code SHA:** `024f8d4a413323a29ad8e9a32c7ea0f7461ad392`. Later docs commits: see branch HEAD in GitHub. No merge or production deployment performed.
+
+**Checks:** read GitHub main, commits, PR #11, Actions run 47589247456, issue #10, server launch/transaction and package manifest, plus Google Drive DELIADEN.CA folder search. New branch CI pending. No live provider calls, external sends, purchases, payments, DNS changes, secret changes or host access. No claim of deployed LIVE revision.
+
+**Known blockers:** PostgreSQL persistence is not implemented across orders, payments, refunds, sessions, SMS, drivers, inventory, outbox; no versioned PostgreSQL migrations or verified restore. Existing Coolify VPS2 authentication needs the owner; public deliaden.ca DNS reported registrar hold/NXDOMAIN in the last recorded investigation; no current live revision receipt. Live restaurant/provider acceptance and historical .env secret rotation remain outstanding.
+
+**Required access:** existing Coolify app and its existing PostgreSQL service, backup/restore capability, registrar access, live providers subject to Matt's approval **per individual external send/action**. Do not request new billable services. No credentials in GitHub.
+
+**Exact next action:** inspect the new PR's CI and fix failures, then incrementally implement/test PostgreSQL persistence without touching live data; preserve current fail-closed gate until the PostgreSQL acceptance criteria in issue #10 are met and Matt authorizes each external action. LIVE only, no staging deployment or simulated success claims.
+
+---
+
 ## Current checkpoint — 2026-12-05 — Taktak Codex native release evidence
 
 PR #7 is merged in main `68b935a0b28f4c26185473b16a130b073fad81a6`. [CI 47574636154](https://github.com/takatakca/deli-aden-online/actions/runs/47574636154) passed all 59 tests, including actual MySQL 8.4, and the native container (5 routes, 8 assets). Source digest `2b0f068c9730170e630b78b0ac010a0bc7e28798dcfe948126a04955d8c86d91`. The final receipt is [PR #7 comment 7446369686](https://github.com/takatakca/deli-aden-online/pull/7#issuecomment-7446369686).
