@@ -31,6 +31,21 @@ test("isolated Express checkout, admin, tracking privacy and SQLite restore", as
   const body={customer:{name:"Synthetic Test",phone:"5145550100"},orderType:"pickup",paymentMethod:"pay_at_restaurant",smsOptIn:false,items:[{itemId:simple.id,quantity:1,unitPrice:simple.price,options:[],combo:false}]};
   const forged=structuredClone(body);forged.items[0].unitPrice=0.01;
   assert.equal((await post(forged)).status,409);
+  await t.test("history failure rolls back the order and its number before retry", async () => {
+    const check = new Database(dbPath);
+    try {
+      const count = () => check.prepare("SELECT COUNT(*) AS n FROM orders").get().n;
+      const counter = () => check.prepare("SELECT value FROM counters WHERE name='order_number'").get().value;
+      const before = counter();
+      check.exec("CREATE TRIGGER fail_history BEFORE INSERT ON order_events BEGIN SELECT RAISE(ABORT, 'test failure'); END");
+      assert.equal((await post(body)).status, 500);
+      assert.equal(count(), 0);
+      assert.equal(counter(), before);
+      check.exec("DROP TRIGGER fail_history");
+    } finally {
+      check.close();
+    }
+  });
   const created=await post(body);assert.equal(created.status,200);const receipt=await created.json();
   assert.match(receipt.orderToken,/^[a-f0-9]{64}$/);
   const route=base+"/api/orders/"+encodeURIComponent(receipt.orderNumber);
@@ -45,6 +60,7 @@ test("isolated Express checkout, admin, tracking privacy and SQLite restore", as
   await stop();
   const db=new Database(dbPath);assert.equal(db.prepare("SELECT COUNT(*) n FROM orders").get().n,1);
   assert.equal(db.prepare("SELECT sms_opt_in FROM orders").get().sms_opt_in,0);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM order_events WHERE order_id=? AND event='created'").get(receipt.id).n, 1);
   await db.backup(path.join(temp,"restore.db"));db.close();
   const restored=new Database(path.join(temp,"restore.db"));assert.equal(restored.pragma("integrity_check",{simple:true}),"ok");assert.equal(restored.prepare("SELECT COUNT(*) n FROM orders").get().n,1);restored.close();
 });
