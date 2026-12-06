@@ -1,5 +1,19 @@
 # DELIADEN.CA — Task queue
 
+## Current continuation — 2026-12-05 21:57 America/Toronto — Taktak
+
+1. **P0 — PostgreSQL production adapter/migration** ([issue #10](https://github.com/takatakca/deli-aden-online/issues/10)): convert all operational persistence paths from MySQL/SQLite to Coolify PostgreSQL; versioned migrations; concurrency/rollback/refund/outbox/session/OTP/inventory coverage; backup/restore and safe migration plan. No operational deployment until green.
+2. **P0 — Domain recovery and native publication** ([issue #4](https://github.com/takatakca/deli-aden-online/issues/4)): owner/registrar must establish whether `deliaden.ca` is restorable; obtain authenticated access to the existing Coolify VPS2 app; preserve existing state; publish exact reviewed SHA only after PostgreSQL and restore gates pass.
+3. **P0 — Live commercial acceptance** ([issue #3](https://github.com/takatakca/deli-aden-online/issues/3)): restaurant settings/menu/availability/recipe/stock; live Stripe checkout/refund/webhooks; SMTP delivery; consent-checked SMS; kitchen/driver/inventory; TAKATAK integration. Each external send or provider action requires Matt's per-item approval.
+4. **P1 — Historical secret exposure** ([issue #2](https://github.com/takatakca/deli-aden-online/issues/2)): confirm provider-side rotation without reading/printing values; history purge only after verified rotation and Matt's explicit approval.
+5. **Release proof:** exact main CI/artifact, native deployment identifier, `/revision.txt`, `/release-manifest.json`, DB readiness, persistent-volume backup/restore, public DNS/TLS and real owner-authorized end-to-end acceptance.
+
+Completed and verified work must not be repeated: PRs #6–#9 are merged; latest main CI is 61/61. CI preview is not production.
+
+Signed — Taktak
+
+---
+
 ## Current continuation — 2026-12-05
 
 Refund pagination/idempotence is delivered in PR #6 (`84e4e66d`). The new payment/refund transactional outbox and per-channel recovery are described in [PAYMENT_OUTBOX.md](PAYMENT_OUTBOX.md), with the current verification and next step in [AGENT_HANDOFF.md](AGENT_HANDOFF.md). Older checkpoints below are historical; their missing-pagination/outbox statements do not describe this candidate. Production, persistent restore, actual provider transactions and restaurant acceptance remain unverified.
