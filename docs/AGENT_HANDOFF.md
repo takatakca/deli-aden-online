@@ -7,7 +7,7 @@ This checkpoint supersedes the older publication-only continuation below.
 ### Source and CI state
 
 - Current main: `ae0e47e9bdb2238161d9302b18b297e540d467dc` (PR #9 merged).
-- PR #8 (native release artifact retention) and PR #9 (atomic order creation) are merged. No open PRs were returned by the latest repository PR search.
+- PR #8 (native release artifact retention) and PR #9 (atomic order creation) are merged. Before this documentation update, no application PR remained open; this handoff is tracked in docs-only PR #11.
 - Exact main CI [47589247456](https://github.com/takatakca/deli-aden-online/actions/runs/47589247456) succeeded: 61/61 tests, no skips; MySQL 8.4 service tests; build, TypeScript and lint (0 errors, 28 existing warnings); native preview container accepted 5 routes and 8 assets.
 - Exact-head archive [artifact 15961188974](https://github.com/takatakca/deli-aden-online/actions/runs/47589247456/artifacts/15961188974) is retained. ZIP SHA256: `016dd1f89b240a3a6c9a2ec9933473f6ea0bfc3709e8a0a693c8712037f77030`.
 - PR #9 also exercised an isolated SQLite synthetic pickup order DA-1001 through new → accepted → preparing → ready → completed. This was not a live customer order, provider transaction, kitchen acceptance or restaurant inventory proof. The run logged `recipe_missing`; recipe quantities and real stock still require restaurant validation.
