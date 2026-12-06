@@ -4,6 +4,9 @@ import { MENU } from "@/lib/menu";
 import { MenuItemCard, type MenuItemOverride } from "@/components/MenuItemCard";
 import { SmartSearch } from "@/components/SmartSearch";
 import { api, type MenuOverride, type PublicSettings } from "@/lib/api";
+import { Share2 } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/menu")({
   head: () => ({
@@ -20,6 +23,25 @@ export const Route = createFileRoute("/menu")({
 });
 
 function MenuPage() {
+  const shareMenu = async () => {
+    if (typeof window === "undefined") return;
+    const url = new URL("/menu", window.location.origin).toString();
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: "Les Délices d\u0027Aden — Menu", url });
+        return;
+      }
+      if (!navigator.clipboard?.writeText) {
+        toast.error("Le partage n’est pas pris en charge sur cet appareil.");
+        return;
+      }
+      await navigator.clipboard.writeText(url);
+      toast.success("Lien du menu copié.");
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") return;
+      toast.error("Impossible de partager le menu pour le moment.");
+    }
+  };
   const [active, setActive] = useState(MENU[0].id);
   const [overrides, setOverrides] = useState<MenuOverride[]>([]);
   const [settings, setSettings] = useState<PublicSettings | null>(null);
@@ -79,6 +101,9 @@ function MenuPage() {
         <span className="category-bar text-xs">Notre menu</span>
         <h1 className="mt-4 font-display text-4xl font-bold md:text-5xl">Commander en ligne</h1>
         <p className="mt-2 text-muted-foreground">Choisissez vos plats préférés et finalisez votre commande.</p>
+        <Button type="button" variant="outline" className="mt-4 gap-2" onClick={shareMenu}>
+          <Share2 className="h-4 w-4" aria-hidden="true" /> Partager le menu
+        </Button>
       </header>
 
       <div className="mb-6"><SmartSearch compact /></div>
