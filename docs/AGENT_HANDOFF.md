@@ -1,5 +1,16 @@
 # DELIADEN.CA — Agent handoff
 
+## Checkpoint — 2026-12-06 — CI and domain evidence reconciliation
+
+- GitHub current main is `bf4a70fb28b14498f25d7595c80b904234fa2133` (PR #11 merged), NOT the October checkpoint. PR #1 was merged 2026-11-07, not open. Current main CI run [47653528391](https://github.com/takatakca/deli-aden-online/actions/runs/47653528391) succeeded; historical Supabase CI variable failure no longer blocks main.
+- PR #12 exact-head CI [47615069006](https://github.com/takatakca/deli-aden-online/actions/runs/47615069006) failed in server regression tests: 62 passed, two failed because integration fixtures launched the legacy MySQL/SQLite server with `NODE_ENV=production` and were correctly refused by the PostgreSQL LIVE guard. Corrected only synthetic fixture env to `NODE_ENV=test` in `tests/server-orders-mysql.test.cjs` and `tests/server-orders.test.cjs`; retain the fail-closed production guard and dedicated production-startup tests. Post-fix exact-head CI must be verified; no claim of success yet.
+- Domain evidence provenance: GitHub issue [#4](https://github.com/takatakca/deli-aden-online/issues/4) last updated 2026-12-06 03:01 UTC records public apex/www A lookups as NXDOMAIN and cites PR #9's RDAP receipt with statuses `redemption period`, `pending delete`, `server hold`. **These are the last documented observations, not independently reverified live in this session.** Current authoritative registry RDAP endpoint `https://rdap.ca.fury.ca/rdap/domain/deliaden.ca` and Google DNS HTTPS endpoint could not be retrieved in this session (web reader returned inaccessible; outbound container DNS failed). Current registrar restoration eligibility, deadlines and status remain unverified. CIRA documents that .CA redemption can be requested through the registrar during the redemption window; pending-delete may indicate release scheduling. Do not state restoration is possible without a current registrar response.
+- NO domain purchase, renewal, registrar contact, external send, payment, provider action, secret or LIVE deployment was executed. Continue respecting Matt's per-item approval rule.
+
+**Last completed:** updated isolated tests to stop exercising commercial production mode against legacy persistence. **In progress:** obtain green exact-head PR #12 CI. **Changed:** the two server-orders tests and this handoff, in addition to previous PR #12 changes. **Last code commit:** `72a4160a76d392b3176418aec9faeb626e352825`; check new docs HEAD before resuming. **Next action:** examine CI for the final PR #12 SHA, correct only verified code/test failures, keep PR draft and LIVE operations blocked until issue #10 PostgreSQL migration and authorized registrar/operator action.
+
+---
+
 ## Current checkpoint — 2026-12-06 — LIVE PostgreSQL fail-closed guard
 
 Main verified at `ae0e47e9bdb2238161d9302b18b297e540d467dc` before this branch; main CI run 47589247456 passed 61/61 with a native container and MySQL 8.4. Open PR #11 is a separate documentation-only coordination PR. This branch was created independently from main to avoid altering another agent's work. Google Drive search found folder DELIADEN.CA (only an accounting child folder visible), but no current operational handoff document under that folder; GitHub handoff remains authoritative.
