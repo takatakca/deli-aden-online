@@ -27,3 +27,23 @@ test("non-ordering server and local development retain their existing startup pa
     assert.deepEqual(evaluateLiveDatabaseGate(env), { allowed: true, reason: null });
   }
 });
+
+test("both production server entrypoints terminate before operational setup", () => {
+  const { spawnSync } = require("node:child_process");
+  const { join } = require("node:path");
+  for (const entry of ["server-launch.cjs", "server.cjs"]) {
+    const result = spawnSync(process.execPath, [join(__dirname, "..", entry)], {
+      cwd: join(__dirname, ".."),
+      env: {
+        ...process.env,
+        NODE_ENV: "production",
+        DELI_LIVE_ORDERING: "true",
+        DB_HOST: "legacy-mysql.invalid",
+      },
+      encoding: "utf8",
+      timeout: 5000,
+    });
+    assert.equal(result.status, 1, entry + ": " + result.stderr);
+    assert.match(result.stderr, /PostgreSQL adapter and migrations have not been implemented/);
+  }
+});
