@@ -1,5 +1,50 @@
 # DELIADEN.CA — Agent handoff
 
+## Current checkpoint — 2026-12-05 21:57 America/Toronto — Taktak / ChatGPT
+
+This checkpoint supersedes the older publication-only continuation below.
+
+### Source and CI state
+
+- Current main: `ae0e47e9bdb2238161d9302b18b297e540d467dc` (PR #9 merged).
+- PR #8 (native release artifact retention) and PR #9 (atomic order creation) are merged. Before this documentation update, no application PR remained open; this handoff is tracked in docs-only PR #11.
+- Exact main CI [47589247456](https://github.com/takatakca/deli-aden-online/actions/runs/47589247456) succeeded: 61/61 tests, no skips; MySQL 8.4 service tests; build, TypeScript and lint (0 errors, 28 existing warnings); native preview container accepted 5 routes and 8 assets.
+- Exact-head archive [artifact 15961188974](https://github.com/takatakca/deli-aden-online/actions/runs/47589247456/artifacts/15961188974) is retained. ZIP SHA256: `016dd1f89b240a3a6c9a2ec9933473f6ea0bfc3709e8a0a693c8712037f77030`.
+- PR #9 also exercised an isolated SQLite synthetic pickup order DA-1001 through new → accepted → preparing → ready → completed. This was not a live customer order, provider transaction, kitchen acceptance or restaurant inventory proof. The run logged `recipe_missing`; recipe quantities and real stock still require restaurant validation.
+
+### Hard architecture blocker — PostgreSQL
+
+The repository does **not** currently meet Matt's permanent backend rule. At this main SHA, `server.cjs` selects MySQL/MariaDB when `DB_HOST` is set and otherwise falls back to SQLite; `package.json` contains `mysql2` and `better-sqlite3`, but no PostgreSQL `pg` driver. The transaction helper and operational modules explicitly branch between MySQL and SQLite. There is no PostgreSQL adapter/migration path verified in this repository.
+
+Do not deploy the operational server against MySQL or SQLite as a substitute. Next engineering lot: add PostgreSQL as the sole production persistence target on the existing Coolify-managed PostgreSQL service, migrate every operational module/schema/transaction/worker path, preserve existing order/payment/refund/outbox semantics, add disposable PostgreSQL CI coverage, and document a safe data migration/backup/restore. Do not connect to MongoDB; it is prohibited. Do not assume an existing production database can be discarded or replaced.
+
+### Publication, DNS and live acceptance
+
+- Existing native target documented in [DEPLOYMENT.md](DEPLOYMENT.md): Deli Aden app on Coolify VPS2, repository `takatakca/deli-aden-online`, branch `main`, Dockerfile, port 3000, health path `/healthz`.
+- The Coolify controller redirected to sign-in during the latest handoff; no authenticated operator session or deployment receipt was available. No deployment of `ae0e47e9...` to VPS2 is attested.
+- The last recorded DNS/RDAP check in PR #9: A lookups for `deliaden.ca` and `www.deliaden.ca` returned NXDOMAIN; the .CA record was reported as `redemption period`, `pending delete`, and `server hold`. No DNS, registrar, purchase or renewal action was taken. Owner must contact the registrar immediately to determine whether restoration is still possible. Do not claim the domain was recovered.
+- The app's default remains read-only preview. CI preview and a healthy container do not prove the operational DB, live checkout or commercial acceptance.
+- Before live ordering: verify persistent PostgreSQL storage and offsite backup/restore; restaurant-owned address, hours, menu, availability, recipe quantities and inventory; actual Stripe checkout/refund/webhook reconciliation; SMTP delivery; SMS consent and provider acceptance; kitchen/driver workflow; and the TAKATAK tenant/identity/ingestion contract. No real customer transaction or external message has been performed by this checkpoint.
+
+### Security and operating rules
+
+- Drive's 2026-12-05 security journal reports the root `.env` absent and only `.env.example` present. The historical public commit of a 685-byte `.env` was previously documented in issue #2/M-15. Absence from current main does not prove exposed historical secrets were rotated or the Git history was purged. Do not read or reproduce secret values. Rotation and any history rewrite require the appropriate owner/provider action and a coordinated, verified procedure.
+- No purchase or subscription. No external email/SMS/customer/provider send without Matt's explicit approval for that individual item. Email transport is SMTP only.
+- Never delete, expire, rotate or renew an existing Stripe key. Never use MongoDB. Do not switch the project to test credentials or a test deployment to represent production.
+- Keep notes before/during/after and sign them as Taktak. Preserve payment/refund/outbox rows and receipts during any future migration or rollback.
+
+### Immediate sequence
+
+1. PostgreSQL production adapter + schema/migration path + full module conversion + PostgreSQL CI/backup/restore evidence.
+2. Reconcile the historical .env exposure without exposing values; confirm rotation status and owner-authorized history cleanup.
+3. Owner/registrar resolution for the .CA domain and authenticated session to the existing Coolify application.
+4. Deploy the exact reviewed main SHA to the existing app only after PostgreSQL and backup/restore are ready; verify full revision, source digest, database readiness and persistent storage.
+5. Obtain restaurant/provider acceptance item by item; only then enable live ordering and verify a real authorized end-to-end customer journey.
+
+Signed — Taktak
+
+---
+
 ## Current checkpoint — 2026-12-05 — Taktak Codex native release evidence
 
 PR #7 is merged in main `68b935a0b28f4c26185473b16a130b073fad81a6`. [CI 47574636154](https://github.com/takatakca/deli-aden-online/actions/runs/47574636154) passed all 59 tests, including actual MySQL 8.4, and the native container (5 routes, 8 assets). Source digest `2b0f068c9730170e630b78b0ac010a0bc7e28798dcfe948126a04955d8c86d91`. The final receipt is [PR #7 comment 7446369686](https://github.com/takatakca/deli-aden-online/pull/7#issuecomment-7446369686).
