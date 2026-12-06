@@ -1,5 +1,7 @@
 # Work log
 
+- 2026-12-05 | Codex — Taktak | codex/atomic-order-creation-20261205 | code complete, production blocked | Commit checkout, consent and history atomically in SQLite and MySQL. Regression checks cover rollback and parallel receipts | Verify branch and main CI. Public apex and www returned NXDOMAIN. Existing Coolify target requires sign-in
+
 - 2026-12-05 | Taktak Codex Deli publication @ Work | codex/retain-native-release-evidence-20261205 → PR on same branch | code complete; actual CI artifact receipt tracked in PR | Preserve the verified native application archive with SHA256, manifest and exact revision; clarify the existing Coolify publication path | Next: coordination review/merge, then exact main artifact and native operator handoff; no host, secret, database or commercial setting changed
 
 - 2026-12-05 | Taktak Codex Deli outbox @ Work | codex/durable-payment-outbox-20261205 → PR #7 | done; merged as 68b935a0, main CI 47574636154 passed 59/59 tests without skips | Commit payment/refund state and notification intent atomically; durable per-channel recovery, deduplicated merchant handoff, no blind SMS retries | Next: exact native publication and live acceptance; main CI passes but no current live SHA is attested

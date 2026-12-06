@@ -1,6 +1,6 @@
 /* eslint-disable */
 // Phase 2 — Customer accounts module.
-// Mounts customers / addresses / favorites tables, dbApi methods, and HTTP routes.
+// Mounts customers / addresses / favorites tables and HTTP routes.
 
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
@@ -34,10 +34,10 @@ function hashToken(t) { return crypto.createHash("sha256").update(String(t)).dig
 
 /**
  * @param {import('express').Express} app
- * @param {object} ctx { mysqlPool, sqliteDb, kind: 'mysql'|'sqlite', rateLimit, dbApi }
+ * @param {object} ctx { mysqlPool, sqliteDb, kind: 'mysql'|'sqlite', rateLimit }
  */
 async function mountCustomers(app, ctx) {
-  const { kind, mysqlPool, sqliteDb, rateLimit, dbApi } = ctx;
+  const { kind, mysqlPool, sqliteDb, rateLimit } = ctx;
   const isMysql = kind === "mysql";
 
   // ---- Schema ----
@@ -214,11 +214,6 @@ async function mountCustomers(app, ctx) {
     const sql = "SELECT * FROM orders WHERE customer_id = ? ORDER BY created_at DESC LIMIT 100";
     return q(sql, [customerId]);
   }
-
-  // Expose for /api/orders to attach customer_id when token present
-  dbApi.attachOrderToCustomer = async (orderId, customerId) => {
-    await exec("UPDATE orders SET customer_id = ? WHERE id = ?", [customerId, orderId]);
-  };
 
   // ---- Sessions (hashed server-side, revocable) ----
   const dt = (d) => isMysql ? d.toISOString().slice(0, 19).replace("T", " ") : d.toISOString();

@@ -316,9 +316,11 @@ async function mountPayments(app, deps) {
       // Build the insert payload using the prepared object — already validated server-side
       const b = req.body || {};
       const prepared = q.prepared;
-      const orderNumber = await deps.dbApi.nextOrderNumber();
-      const id = await deps.dbApi.insertOrder({
-        order_number: orderNumber,
+      const { id, orderNumber } = await deps.createOrder({
+        customerId: deps.customerIdForOrder(req),
+        smsOptIn: b.smsOptIn,
+        discount: q.discount,
+        coupon_code: q.coupon?.code ?? null,
         customer_name: prepared.customer_name,
         customer_phone: prepared.customer_phone,
         customer_email: prepared.customer_email,
@@ -339,28 +341,6 @@ async function mountPayments(app, deps) {
         estimated_ready_time: prepared.estimated_ready_time,
         estimated_delivery_time: prepared.estimated_delivery_time,
       });
-      // Transactional SMS only after the customer explicitly opts in.
-      // Fail closed if the column is not available during an upgrade.
-      try {
-        await dbRun("UPDATE orders SET sms_opt_in=? WHERE id=?", [b.smsOptIn === true ? 1 : 0, id]);
-      } catch (error) {
-        console.error("[pay] unable to persist SMS consent", error.message);
-      }
-      // Attach coupon/discount + initial pending state + attach customer if token
-      const updates = ["payment_status = 'pending'"];
-      const params = [];
-      if (q.discount > 0) { updates.push("discount = ?"); params.push(q.discount); }
-      if (q.coupon) { updates.push("coupon_code = ?"); params.push(q.coupon.code); }
-      params.push(id);
-      await dbRun(`UPDATE orders SET ${updates.join(", ")} WHERE id = ?`, params);
-      try {
-        const h = req.header("authorization") || "";
-        const m = h.match(/^Bearer\s+(.+)$/i);
-        if (m && typeof deps.attachCustomerByToken === "function") {
-          await deps.attachCustomerByToken(m[1], id);
-        }
-      } catch (_) {}
-
       const pi = await stripe.paymentIntents.create({
         amount: Math.round(q.total * 100),
         currency: "cad",

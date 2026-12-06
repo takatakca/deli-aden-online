@@ -291,32 +291,6 @@ if (USE_MYSQL) {
     init,
     async ping() { try { await mysqlPool.query("SELECT 1"); dbConnected = true; return true; } catch (e) { dbConnected = false; return false; } },
     async close() { try { await mysqlPool.end(); } catch (_) {} },
-    async nextOrderNumber() {
-      const conn = await mysqlPool.getConnection();
-      try {
-        await conn.beginTransaction();
-        await conn.query("UPDATE counters SET value = value + 1 WHERE name = 'order_number'");
-        const [rows] = await conn.query("SELECT value FROM counters WHERE name = 'order_number'");
-        await conn.commit();
-        return `DA-${rows[0].value}`;
-      } catch (e) { await conn.rollback(); throw e; } finally { conn.release(); }
-    },
-    async insertOrder(o) {
-      const [r] = await mysqlPool.query(
-        `INSERT INTO orders (order_number, customer_name, customer_phone, customer_email, order_type,
-          delivery_address, preferred_time, payment_method, items_json, subtotal, gst, qst, total, special_notes, delivery_fee,
-          delivery_unit, delivery_door_code, delivery_instructions, estimated_ready_time, estimated_delivery_time)
-         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-        [o.order_number, o.customer_name, o.customer_phone, o.customer_email, o.order_type,
-         o.delivery_address, o.preferred_time, o.payment_method, o.items_json,
-         o.subtotal, o.gst, o.qst, o.total, o.special_notes, o.delivery_fee || 0,
-         o.delivery_unit || null, o.delivery_door_code || null, o.delivery_instructions || null,
-         o.estimated_ready_time || null, o.estimated_delivery_time || null]
-      );
-      await mysqlPool.query("INSERT INTO order_events (order_id, event, meta) VALUES (?, ?, ?)",
-        [r.insertId, "created", "new"]);
-      return r.insertId;
-    },
     async getOrderById(id) { const [r] = await mysqlPool.query("SELECT * FROM orders WHERE id = ?", [id]); return r[0] || null; },
     async getOrderByNumber(n) { const [r] = await mysqlPool.query("SELECT * FROM orders WHERE order_number = ?", [n]); return r[0] || null; },
     async listOrders({ status, search, from, to, limit = 500 }) {
@@ -543,28 +517,6 @@ if (USE_MYSQL) {
     async init() {},
     async ping() { try { sqliteDb.prepare("SELECT 1").get(); return true; } catch { return false; } },
     async close() { try { sqliteDb.close(); } catch (_) {} },
-    async nextOrderNumber() {
-      const tx = sqliteDb.transaction(() => {
-        sqliteDb.prepare("UPDATE counters SET value = value + 1 WHERE name = 'order_number'").run();
-        return sqliteDb.prepare("SELECT value FROM counters WHERE name = 'order_number'").get().value;
-      });
-      return `DA-${tx()}`;
-    },
-    async insertOrder(o) {
-      const r = sqliteDb.prepare(
-        `INSERT INTO orders (order_number, customer_name, customer_phone, customer_email, order_type,
-          delivery_address, preferred_time, payment_method, items_json, subtotal, gst, qst, total, special_notes, delivery_fee,
-          delivery_unit, delivery_door_code, delivery_instructions, estimated_ready_time, estimated_delivery_time)
-         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
-      ).run(o.order_number, o.customer_name, o.customer_phone, o.customer_email, o.order_type,
-        o.delivery_address, o.preferred_time, o.payment_method, o.items_json,
-        o.subtotal, o.gst, o.qst, o.total, o.special_notes, o.delivery_fee || 0,
-        o.delivery_unit || null, o.delivery_door_code || null, o.delivery_instructions || null,
-        o.estimated_ready_time || null, o.estimated_delivery_time || null);
-      sqliteDb.prepare("INSERT INTO order_events (order_id, event, meta) VALUES (?,?,?)")
-        .run(r.lastInsertRowid, "created", "new");
-      return r.lastInsertRowid;
-    },
     async getOrderById(id) { return sqliteDb.prepare("SELECT * FROM orders WHERE id = ?").get(id) || null; },
     async getOrderByNumber(n) { return sqliteDb.prepare("SELECT * FROM orders WHERE order_number = ?").get(n) || null; },
     async listOrders({ status, search, from, to, limit = 500 }) {
@@ -693,6 +645,44 @@ if (USE_MYSQL) {
       };
     },
   };
+}
+
+const { createTransaction, get, run } = require("./server-transaction.cjs");
+const orderTransaction = createTransaction({ kind: dbApi.kind, mysqlPool, sqliteDb });
+
+function customerIdForOrder(req) {
+  const match = (req.header("authorization") || "").match(/^Bearer\s+(.+)$/i);
+  if (!match) return null;
+  const customerId = Number(verifyCustomerToken(match[1])?.sub);
+  return Number.isSafeInteger(customerId) && customerId > 0 ? customerId : null;
+}
+
+// Release the receipt only after the order number, consent and history commit together.
+function createOrder(o) {
+  return orderTransaction(function* () {
+    yield run("UPDATE counters SET value = value + 1 WHERE name = 'order_number'");
+    const counter = yield get("SELECT value FROM counters WHERE name = 'order_number'");
+    const orderNumber = `DA-${counter.value}`;
+    const inserted = yield run(
+      `INSERT INTO orders (order_number, customer_name, customer_phone, customer_email, order_type,
+        delivery_address, preferred_time, payment_method, items_json, subtotal, gst, qst, total,
+        special_notes, delivery_fee, delivery_unit, delivery_door_code, delivery_instructions,
+        estimated_ready_time, estimated_delivery_time, sms_opt_in)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      [orderNumber, o.customer_name, o.customer_phone, o.customer_email, o.order_type,
+       o.delivery_address, o.preferred_time, o.payment_method, o.items_json, o.subtotal, o.gst, o.qst, o.total,
+       o.special_notes, o.delivery_fee, o.delivery_unit, o.delivery_door_code, o.delivery_instructions,
+       o.estimated_ready_time, o.estimated_delivery_time, o.smsOptIn === true ? 1 : 0]
+    );
+    const id = inserted.insertId ?? inserted.lastInsertRowid;
+    if (o.customerId) yield run("UPDATE orders SET customer_id=? WHERE id=?", [o.customerId, id]);
+    if (o.payment_method === "card_online") {
+      yield run("UPDATE orders SET payment_status='pending', discount=?, coupon_code=? WHERE id=?",
+        [o.discount, o.coupon_code, id]);
+    }
+    yield run("INSERT INTO order_events (order_id, event, meta) VALUES (?, ?, ?)", [id, "created", "new"]);
+    return { id, orderNumber };
+  }, true);
 }
 
 function rowToOrder(row) {
@@ -958,15 +948,6 @@ const { createTakatak } = require("./server-takatak.cjs");
 const takatak = createTakatak({ dbApi });
 takatak.mount(app, { requireAdmin });
 
-// Async table init for phase 5/6/inventory (non-blocking; log any error)
-(async () => {
-  try { await sms.init(); } catch (e) { console.error("[sms] init failed", e.message); }
-  try { await drivers.init(); } catch (e) { console.error("[drivers] init failed", e.message); }
-  try { await inventory.init(); } catch (e) { console.error("[inventory] init failed", e.message); }
-  try { await takatak.init(); } catch (e) { console.error("[takatak] init failed", e.message); }
-})();
-
-
 // ---- Ready-order unassigned SMS alert scheduler ----
 // Fires an admin SMS when a delivery order has been `ready` (with no active
 // driver assignment) for more than UNASSIGNED_READY_ALERT_MINUTES minutes.
@@ -1212,9 +1193,8 @@ app.post("/api/orders", orderLimiter, async (req, res) => {
       return res.status(400).json({ error: "Mode de paiement invalide : utilisez le paiement sécurisé en ligne." });
     }
     const p = await buildOrderPayload(req.body);
-    const orderNumber = await dbApi.nextOrderNumber();
-    const id = await dbApi.insertOrder({
-      order_number: orderNumber,
+    const { id, orderNumber } = await createOrder({
+      customerId: customerIdForOrder(req), smsOptIn: req.body.smsOptIn,
       customer_name: p.customer_name, customer_phone: p.customer_phone, customer_email: p.customer_email,
       order_type: p.order_type, delivery_address: p.delivery_address,
       delivery_unit: p.delivery_unit, delivery_door_code: p.delivery_door_code,
@@ -1226,28 +1206,6 @@ app.post("/api/orders", orderLimiter, async (req, res) => {
       special_notes: p.special_notes,
       estimated_ready_time: p.estimated_ready_time, estimated_delivery_time: p.estimated_delivery_time,
     });
-    // Phase 2 — if a valid customer token is present, attach the order to the account.
-    try {
-      const h = req.header("authorization") || "";
-      const m = h.match(/^Bearer\s+(.+)$/i);
-      if (m) {
-        const payload = verifyCustomerToken(m[1]);
-        if (payload && payload.sub && typeof dbApi.attachOrderToCustomer === "function") {
-          await dbApi.attachOrderToCustomer(id, parseInt(payload.sub, 10));
-        }
-      }
-    } catch (_) {}
-    // SMS requires affirmative consent; absent opt-in is always false.
-    const smsConsent = req.body?.smsOptIn === true;
-    try {
-      if (dbApi.kind === "mysql" && dbApi._pool) {
-        await dbApi._pool.query("UPDATE orders SET sms_opt_in=? WHERE id=?", [smsConsent ? 1 : 0, id]);
-      } else if (dbApi.kind === "sqlite" && dbApi._db) {
-        dbApi._db.prepare("UPDATE orders SET sms_opt_in=? WHERE id=?").run(smsConsent ? 1 : 0, id);
-      }
-    } catch (e) {
-      console.error("[orders] unable to persist SMS preference", e.message);
-    }
     const order = rowToOrder(await dbApi.getOrderById(id));
     sendOrderEmail(order).catch((e) => console.error("[mail] async", e.message));
     // Phase 5 — SMS: customer confirmation + admin alert (non-blocking)
@@ -1562,12 +1520,16 @@ let server;
 let paymentOutbox;
 (async () => {
   try { await dbApi.init(); } catch (e) { console.error("[db] init failed", e); process.exit(1); }
+  try { await sms.init(); } catch (e) { console.error("[sms] init failed", e.message); }
+  try { await drivers.init(); } catch (e) { console.error("[drivers] init failed", e.message); }
+  try { await inventory.init(); } catch (e) { console.error("[inventory] init failed", e.message); }
+  try { await takatak.init(); } catch (e) { console.error("[takatak] init failed", e.message); }
   await loadSettings();
   getTransporter(); // warm + verify SMTP
   // Phase 2 — customer accounts (must mount BEFORE the SPA fallback at /*).
   try {
     const { mountCustomers } = require("./server-customers.cjs");
-    await mountCustomers(app, { kind: dbApi.kind, mysqlPool, sqliteDb, rateLimit, dbApi });
+    await mountCustomers(app, { kind: dbApi.kind, mysqlPool, sqliteDb, rateLimit });
     console.log("[Deli Aden] Customer accounts module mounted");
   } catch (e) {
     console.error("[customers] mount failed", e);
@@ -1580,12 +1542,7 @@ let paymentOutbox;
       makeOrderViewToken,
       getSettings: () => SETTINGS,
       outboxWorker: true,
-      attachCustomerByToken: async (token, orderId) => {
-        const payload = verifyCustomerToken(token);
-        if (payload && payload.sub && typeof dbApi.attachOrderToCustomer === "function") {
-          await dbApi.attachOrderToCustomer(orderId, parseInt(payload.sub, 10));
-        }
-      },
+      createOrder, customerIdForOrder,
       emitAdmin: (event, data) => realtime.emitAdmin(event, data),
       paymentEventHandlers: require("./server-payment-handlers.cjs").createPaymentEventHandlers({
         dbApi, rowToOrder, sms, realtime, takatak,
