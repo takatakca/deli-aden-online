@@ -9,7 +9,8 @@
 
 require("dotenv").config();
 const { evaluateLiveDatabaseGate } = require("./server-live-database-gate.cjs");
-if (!evaluateLiveDatabaseGate(process.env).allowed) {
+// Direct execution always starts the operational server, regardless of the launcher flag.
+if (!evaluateLiveDatabaseGate({ ...process.env, DELI_LIVE_ORDERING: "true" }).allowed) {
   console.error("[FATAL] Operational LIVE ordering blocked: PostgreSQL adapter and migrations have not been implemented (issue #10).");
   process.exit(1);
 }
