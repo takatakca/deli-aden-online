@@ -1,5 +1,17 @@
 # DELIADEN.CA — Agent handoff
 
+## Checkpoint — 2026-12-06 — Square Online competitor and menu-sharing increment
+
+- Verified main HEAD `bf4a70fb28b14498f25d7595c80b904234fa2133` and successful CI run 47653528391. PR #1 merged Nov 7; PR #11 merged; PR #12 still open and its exact-head CI 47661155258 succeeded. Supabase's October missing variables are not the active blocker.
+- Direct Google Drive folder `DELIADEN.CA` inspected: currently shows only `Comptabilite` child folder. No product handoff found in the direct folder listing; GitHub handoff, issues and docs remain the available project-specific operational notes. A generic Drive journal named `00 — JOURNAL — État en direct` belongs to other portfolio tasks, not an authoritative Deli Aden implementation note.
+- Compared one direct competitor, **Square Online Canada**, against the repository; see `docs/COMPETITOR_SQUARE_ONLINE.md`. Existing reorder/favorites verified in `src/components/customer/panels.tsx`. Added menu-native visitor-initiated share with clipboard fallback in `src/routes/menu.tsx`. Does not send messages as an agent or integrate social/checkout providers. Exact-head CI on this change must be checked; no live deployment claim.
+- Production blockers are unchanged: issue #10 PostgreSQL migration (MySQL/SQLite cannot be used for LIVE), issue #4 domain/registrar/Coolify authentication, issue #3 owner-controlled commerce acceptance, issue #2 historical secret exposure.
+- External DNS/RDAP direct attempts from container on 2026-12-06 FAILED because the execution environment cannot resolve even `dns.google` or `rdap.ca.fury.ca`. Thus no new live domain/RDAP finding can be reported. Last **historical** documented issue #4: NXDOMAIN and `redemption period` / `pending delete` / `server hold`. Never construe this tool failure as proof of current domain status.
+- No purchases, external customer/provider sends, DNS changes, credential changes, migrations, live checkout, production deployment or release proof in this session.
+- Last code SHA: `7c82cd8b24f46434046fb76582adf199a31f9fe6`; follow-up docs commits recorded in history. Next: inspect exact-head CI, fix observed errors, then continue issue #10 in an independent migration branch with review and no live migration until owner-approved restore receipts.
+
+---
+
 ## Current checkpoint — 2026-12-05 21:57 America/Toronto — Taktak / ChatGPT
 
 This checkpoint supersedes the older publication-only continuation below.
