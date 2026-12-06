@@ -1,5 +1,21 @@
 # DELIADEN.CA — Project status
 
+## Current continuation — 2026-12-05 21:57 America/Toronto — Taktak
+
+Main is `ae0e47e9bdb2238161d9302b18b297e540d467dc` after PR #9. Exact CI [47589247456](https://github.com/takatakca/deli-aden-online/actions/runs/47589247456) passed 61/61 with no skips, MySQL 8.4, build/TypeScript/lint and native preview checks. The exact release archive is [artifact 15961188974](https://github.com/takatakca/deli-aden-online/actions/runs/47589247456/artifacts/15961188974). This is source/CI evidence, not a live deployment.
+
+**Production remains blocked.** Current source uses MySQL/MariaDB or SQLite and has no PostgreSQL driver/adapter. Matt's production rule requires self-hosted PostgreSQL on Coolify; see [issue #10](https://github.com/takatakca/deli-aden-online/issues/10). Do not deploy operational ordering on MySQL or SQLite.
+
+The latest recorded domain check reported NXDOMAIN for apex and www, plus .CA `redemption period`, `pending delete`, and `server hold`; owner/registrar action is required. Coolify redirected to sign-in; no current deployment SHA is attested. See [issue #4](https://github.com/takatakca/deli-aden-online/issues/4).
+
+Commercial acceptance, persistent DB backup/restore, live provider receipts and restaurant operations remain open in [issue #3](https://github.com/takatakca/deli-aden-online/issues/3). Historical public `.env` exposure remains a separate owner-controlled security follow-up; current root file absence does not prove historical secrets were rotated or history purged ([issue #2](https://github.com/takatakca/deli-aden-online/issues/2)).
+
+No purchase, subscription, external send, live transaction, DNS change, secret change, database migration or production deployment occurred in this checkpoint. SMTP only; no MongoDB; preserve all existing Stripe keys.
+
+Signed — Taktak
+
+---
+
 ## Current continuation — 2026-12-05
 
 Refund pagination/idempotence is delivered in PR #6 (`84e4e66d`). The new payment/refund transactional outbox and per-channel recovery are described in [PAYMENT_OUTBOX.md](PAYMENT_OUTBOX.md), with the current verification and next step in [AGENT_HANDOFF.md](AGENT_HANDOFF.md). Older checkpoints below are historical; their missing-pagination/outbox statements do not describe this candidate. Production, persistent restore, actual provider transactions and restaurant acceptance remain unverified.
