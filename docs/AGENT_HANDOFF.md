@@ -4,13 +4,13 @@
 
 Main verified at `ae0e47e9bdb2238161d9302b18b297e540d467dc` before this branch; main CI run 47589247456 passed 61/61 with a native container and MySQL 8.4. Open PR #11 is a separate documentation-only coordination PR. This branch was created independently from main to avoid altering another agent's work. Google Drive search found folder DELIADEN.CA (only an accounting child folder visible), but no current operational handoff document under that folder; GitHub handoff remains authoritative.
 
-**Last task completed:** added `server-live-database-gate.cjs`, integrated it before `server.cjs` loads in `server-launch.cjs` and at the top of `server.cjs` itself (direct-entry bypass closed), added `tests/live-database-gate.test.cjs` with subprocess entrypoint checks. Production `DELI_LIVE_ORDERING=true` fails closed rather than silently using MySQL/SQLite or trusting a configured `DATABASE_URL` before the PostgreSQL adapter exists. Non-operational preview and development behavior remain unchanged. This is a temporary blocker, not PostgreSQL implementation.
+**Last task completed:** added `server-live-database-gate.cjs`, integrated it before `server.cjs` loads in `server-launch.cjs` and at the top of `server.cjs` itself (direct-entry bypass closed including a direct launch without DELI_LIVE_ORDERING=true), added `tests/live-database-gate.test.cjs` with subprocess entrypoint checks, including the direct-server flag-absent path. Production `DELI_LIVE_ORDERING=true` fails closed rather than silently using MySQL/SQLite or trusting a configured `DATABASE_URL` before the PostgreSQL adapter exists. Non-operational preview and development behavior remain unchanged. This is a temporary blocker, not PostgreSQL implementation.
 
 **Current task:** get exact-head CI evidence for the new PR, then implement issue #10 PostgreSQL driver, migrations and full transactional behavior on a separately reviewed increment.
 
 **Files modified:** `server-live-database-gate.cjs`, `server-launch.cjs`, `server.cjs`, `tests/live-database-gate.test.cjs`, `WORKLOG.md`, `docs/AGENT_HANDOFF.md`.
 
-**Last verified code SHA:** `81e0aa37d660511195bd064a11b8b18367f7ab29` (pushed, CI not yet attested). Later docs commits: see branch HEAD in GitHub. No merge or production deployment performed.
+**Last verified code SHA:** `b59c40a2c4076fde6acf6715dc8468d40355aad7` (pushed, CI not yet attested). Later docs commits: see branch HEAD in GitHub. No merge or production deployment performed.
 
 **Checks:** read GitHub main, commits, PR #11, Actions run 47589247456, issue #10, server launch/transaction and package manifest, plus Google Drive DELIADEN.CA folder search. New branch CI pending. No live provider calls, external sends, purchases, payments, DNS changes, secret changes or host access. No claim of deployed LIVE revision.
 
