@@ -13,7 +13,7 @@ test("isolated Express checkout, admin, tracking privacy and SQLite restore", as
   const dbPath = path.join(temp, "orders.db");
   // Only synthetic credentials; no inherited Stripe, SMTP, SMS or merchant env.
   const child = spawn(process.execPath, [path.resolve(__dirname,"../server.cjs")], {
-    cwd:temp, env:{ PATH:process.env.PATH, NODE_ENV:"production", PORT:"0", DB_PATH:dbPath, ADMIN_PASSWORD:"synthetic-test-admin-only", JWT_SECRET:"synthetic-test-jwt-secret-only-32-characters", TAKATAK_ENABLED:"false" }, stdio:["ignore","pipe","pipe"],
+    cwd:temp, env:{ PATH:process.env.PATH, NODE_ENV:"test", PORT:"0", DB_PATH:dbPath, ADMIN_PASSWORD:"synthetic-test-admin-only", JWT_SECRET:"synthetic-test-jwt-secret-only-32-characters", TAKATAK_ENABLED:"false" }, stdio:["ignore","pipe","pipe"],
   });
   let stopped = false;
   const stop = async () => { if(stopped)return; stopped=true; child.kill("SIGTERM"); await new Promise(resolve=>child.once("exit",resolve)); };
