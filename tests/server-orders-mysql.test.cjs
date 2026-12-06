@@ -22,7 +22,7 @@ test("MySQL checkout rolls back incomplete orders and serializes parallel receip
     await admin.query("USE " + database);
     child = spawn(process.execPath, [require.resolve("../server.cjs")], {
       env: {
-        PATH: process.env.PATH, NODE_ENV: "production", PORT: "0",
+        PATH: process.env.PATH, NODE_ENV: "test", PORT: "0",
         DB_HOST: url.hostname, DB_PORT: url.port, DB_USER: decodeURIComponent(url.username),
         DB_PASSWORD: decodeURIComponent(url.password), DB_NAME: database,
         ADMIN_PASSWORD: "synthetic-test-admin-only", JWT_SECRET: "synthetic-test-jwt-secret-only-32-characters",
