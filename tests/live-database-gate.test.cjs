@@ -47,3 +47,14 @@ test("both production server entrypoints terminate before operational setup", ()
     assert.match(result.stderr, /PostgreSQL adapter and migrations have not been implemented/);
   }
 });
+
+test("direct operational server fails closed even without DELI_LIVE_ORDERING flag", () => {
+  const { spawnSync } = require("node:child_process");
+  const { join } = require("node:path");
+  const env = { ...process.env, NODE_ENV: "production", DELI_LIVE_ORDERING: "false" };
+  const result = spawnSync(process.execPath, [join(__dirname, "..", "server.cjs")], {
+    cwd: join(__dirname, ".."), env, encoding: "utf8", timeout: 5000,
+  });
+  assert.equal(result.status, 1, result.stderr);
+  assert.match(result.stderr, /PostgreSQL adapter and migrations have not been implemented/);
+});
