@@ -1,5 +1,7 @@
 # Work log
 
+- 2026-12-07 12:25 EST | Taktak — ChatGPT | codex/postgres-migration-20261207 → PR #14 | partial | Local npm DNS EAI_AGAIN; branch-only lockfile workflow committed at 77a364e1; no successful run observed yet | Next: verify generated pg lockfile and then migrate schemas/modules and real PostgreSQL CI; no production changes
+
 - 2026-12-07 | Taktak — ChatGPT | codex/postgres-migration-20261207 | partial | Native PostgreSQL transaction executor and mocked commit/rollback tests committed; no runtime wiring or production changes | Next: pg dependency and lockfile, schema and all operational modules, real PostgreSQL CI; do not merge as complete
 
 - 2026-12-06 | ChatGPT — TAKATAK | codex/deli-menu-share-20261206 → new PR | code pushed; exact-head CI pending | Verified main CI green and PR #12 green; added visitor-initiated native menu sharing with clipboard fallback, compared Square Online and documented gaps | Next: verify lint/build/container CI; keep PostgreSQL and Coolify LIVE/registrar/provider acceptance as hard blockers; no paid action or external send
