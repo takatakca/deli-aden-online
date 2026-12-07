@@ -24,5 +24,7 @@ jobs:
           git add package.json package-lock.json
           if ! git diff --cached --quiet; then
             git commit -m "build: integrate pg with generated npm lockfile"
+            git fetch origin codex/postgres-migration-20261207
+            git rebase origin/codex/postgres-migration-20261207
             git push origin HEAD:codex/postgres-migration-20261207
           fi
