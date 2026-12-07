@@ -1,0 +1,34 @@
+name: PostgreSQL integration
+on:
+  push:
+    branches: [codex/postgres-migration-20261207]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: deli_ci
+          POSTGRES_PASSWORD: deli_ci
+          POSTGRES_DB: deli_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U deli_ci -d deli_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DELI_PG_TEST_URL: postgresql://deli_ci:deli_ci@localhost:5432/deli_ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts
+      - run: node --test tests/postgres-transaction.test.cjs tests/postgres-real.test.cjs
