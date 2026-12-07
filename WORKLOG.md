@@ -1,5 +1,7 @@
 # Work log
 
+- 2026-12-07 | Taktak — ChatGPT | codex/postgres-migration-20261207 | active | PostgreSQL transaction foundation; no production changes | Next: schema and operational modules, driver lockfile and real PostgreSQL CI
+
 - 2026-12-06 | ChatGPT — TAKATAK | codex/deli-menu-share-20261206 → new PR | code pushed; exact-head CI pending | Verified main CI green and PR #12 green; added visitor-initiated native menu sharing with clipboard fallback, compared Square Online and documented gaps | Next: verify lint/build/container CI; keep PostgreSQL and Coolify LIVE/registrar/provider acceptance as hard blockers; no paid action or external send
 
 - 2026-12-05 | Taktak — ChatGPT | codex/deli-aden-live-handoff-20261205 → PR #11 | active; docs handoff CI pending | Reconciled main after PR #8/#9; exact main CI 47589247456 passed 61/61 and its release archive is retained. Rechecked production, DNS and commercial blockers; discovered the current persistence layer is MySQL/SQLite, not the required Coolify PostgreSQL | Next: implement and verify PostgreSQL production support before any deployment; then complete authorized Coolify, DNS, provider and restaurant acceptance. No deployment, external message, payment or provider change
