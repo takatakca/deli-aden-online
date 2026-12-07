@@ -1,6 +1,6 @@
 # Work log
 
-- 2026-12-07 | Taktak — ChatGPT | codex/postgres-migration-20261207 | active | PostgreSQL transaction foundation; no production changes | Next: schema and operational modules, driver lockfile and real PostgreSQL CI
+- 2026-12-07 | Taktak — ChatGPT | codex/postgres-migration-20261207 | partial | Native PostgreSQL transaction executor and mocked commit/rollback tests committed; no runtime wiring or production changes | Next: pg dependency and lockfile, schema and all operational modules, real PostgreSQL CI; do not merge as complete
 
 - 2026-12-06 | ChatGPT — TAKATAK | codex/deli-menu-share-20261206 → new PR | code pushed; exact-head CI pending | Verified main CI green and PR #12 green; added visitor-initiated native menu sharing with clipboard fallback, compared Square Online and documented gaps | Next: verify lint/build/container CI; keep PostgreSQL and Coolify LIVE/registrar/provider acceptance as hard blockers; no paid action or external send
 
