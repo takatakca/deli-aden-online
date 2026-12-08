@@ -18,14 +18,13 @@ jobs:
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U postgres -d deli_ci"
+          --health-cmd "pg_isready -d deli_ci"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
     env:
       DELI_PG_TEST_HOST: localhost
       DELI_PG_TEST_PORT: "5432"
-      DELI_PG_TEST_USER: postgres
       DELI_PG_TEST_DATABASE: deli_ci
     steps:
       - uses: actions/checkout@v4
