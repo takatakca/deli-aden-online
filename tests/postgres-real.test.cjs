@@ -20,3 +20,22 @@ test("real PostgreSQL migration and atomic writes", { skip: !process.env.DELI_PG
     assert.equal(row.value, "ready");
   } finally { await pool.end(); }
 });
+
+test("core application schema and concurrent counter allocation", { skip: !process.env.DELI_PG_TEST_URL }, async () => {
+  const pool = createPostgresPool({ DATABASE_URL: process.env.DELI_PG_TEST_URL });
+  try {
+    const migrations = require("../server-postgres-schema.cjs");
+    await migratePostgres(pool, migrations);
+    await migratePostgres(pool, migrations);
+    const result = await pool.query("SELECT table_name FROM information_schema.tables WHERE table_schema = current_schema()");
+    const tables = new Set(result.rows.map(row => row.table_name));
+    for (const name of ["orders", "order_events", "contact_messages", "email_logs", "settings", "menu_overrides", "counters", "drivers", "driver_assignments"]) {
+      assert.ok(tables.has(name), name);
+    }
+    const values = await Promise.all(Array.from({ length: 8 }, async () => {
+      const result = await pool.query("UPDATE counters SET value = value + 1 WHERE name = $1 RETURNING value", ["order_number"]);
+      return result.rows[0].value;
+    }));
+    assert.equal(new Set(values).size, 8);
+  } finally { await pool.end(); }
+});
