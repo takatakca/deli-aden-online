@@ -5,7 +5,7 @@ const { createPostgresPool, migratePostgres } = require("../server-postgres.cjs"
 const { createTransaction, get, run } = require("../server-transaction.cjs");
 
 test("real PostgreSQL migration and atomic writes", { skip: !process.env.DELI_PG_TEST_HOST }, async () => {
-  const pool = createPostgresPool({ PGHOST: process.env.DELI_PG_TEST_HOST, PGPORT: process.env.DELI_PG_TEST_PORT, PGUSER: process.env.DELI_PG_TEST_USER, PGDATABASE: process.env.DELI_PG_TEST_DATABASE });
+  const pool = createPostgresPool({ PGHOST: process.env.DELI_PG_TEST_HOST, PGPORT: process.env.DELI_PG_TEST_PORT, PGDATABASE: process.env.DELI_PG_TEST_DATABASE });
   try {
     const migrations = [{ version: 1, sql: "CREATE TABLE deli_pg_probe (id INTEGER PRIMARY KEY, value TEXT NOT NULL)" }];
     await migratePostgres(pool, migrations);
