@@ -18,7 +18,7 @@ function createPostgresPool(env = process.env) {
       host: env.PGHOST,
       port: Number(env.PGPORT || 5432),
       database: env.PGDATABASE,
-      user: env.PGUSER || undefined,
+      user: env.PGUSER || "postgres",
       max: 10,
     });
   }
