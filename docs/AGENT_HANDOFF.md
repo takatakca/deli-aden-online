@@ -1,5 +1,20 @@
 # DELIADEN.CA — Agent handoff
 
+## Checkpoint — 2026-12-08 00:29 EST — PostgreSQL foundation CI
+
+- PR #14 current head at checkpoint: 390da07a591bd01ee5bb520940badfb83d7df8e8; remains draft and unmerged.
+- PostgreSQL integration push 47911320879 and PR run 47911332073 both SUCCESS (job postgres). General Deli Aden push 47911320875 and PR run 47911332031 both SUCCESS. These runs validate the PostgreSQL foundation/test job, not full runtime module parity.
+- pg 8.16.3 and package-lock are integrated. Pool/migration runner, native transaction executor, core nine-table schema and PostgreSQL test files exist.
+- Important incomplete state: server.cjs still selects MySQL/SQLite and still uses MySQL/SQLite SQL dialect. New pool/schema are not wired into runtime. server-customers.cjs, server-payments.cjs, server-refunds.cjs, server-sms.cjs, server-drivers.cjs, server-inventory.cjs and server-takatak.cjs remain unported. Core schema does not yet cover all module tables. No full app workflow or backup/restore validation.
+- Drive journal created and read back: https://docs.google.com/document/d/1-2zDCuJSU22dGNhmpsg9StpQt8Rggf0z7DP0xqtSNcU/edit
+- No merge, deployment, DNS, Stripe or Coolify changes. No customer/provider send or purchase.
+- Next: port every operational schema/query to PostgreSQL ($n, RETURNING, row locks, concurrency semantics); wire server.cjs to DATABASE_URL; real PG integration for all modules and checkout/refund/outbox; backup/restore and non-destructive migration tests; final CI. Do not claim complete or send completion email before these pass.
+
+Signed — Taktak
+
+---
+
+
 ## Checkpoint — 2026-12-06 — Square Online competitor and menu-sharing increment
 
 - Verified main HEAD `bf4a70fb28b14498f25d7595c80b904234fa2133` and successful CI run 47653528391. PR #1 merged Nov 7; PR #11 merged; PR #12 still open and its exact-head CI 47661155258 succeeded. Supabase's October missing variables are not the active blocker.
