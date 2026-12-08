@@ -1,5 +1,7 @@
 # Work log
 
+- 2026-12-07 21:58 EST | Taktak | codex/postgres-migration-20261207 → PR #14 | partial | Previous head 33b72540 PostgreSQL and general CI green; core nine-table schema and concurrent counter test committed | Next: verify new CI, port operational schemas and runtime queries; no merge or production changes
+
 - 2026-12-07 15:25 EST | Taktak — ChatGPT | codex/postgres-migration-20261207 → PR #14 | partial | pg 8.16.3 and lockfile verified; workflow 47885048747 green; added pool, migration runner and real PostgreSQL 16 CI tests | Next: verify integration CI, port actual schemas and all runtime modules; no production changes
 
 - 2026-12-07 12:25 EST | Taktak — ChatGPT | codex/postgres-migration-20261207 → PR #14 | partial | Local npm DNS EAI_AGAIN; branch-only lockfile workflow committed at 77a364e1; no successful run observed yet | Next: verify generated pg lockfile and then migrate schemas/modules and real PostgreSQL CI; no production changes
