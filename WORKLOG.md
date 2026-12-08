@@ -1,5 +1,7 @@
 # Work log
 
+- 2026-12-08 00:29 EST | Taktak — ChatGPT | codex/postgres-migration-20261207 → PR #14 | partial; CI foundation green; Drive checkpoint written | Verified PR head 390da07a; PostgreSQL integration push 47911320879 and PR 47911332073 SUCCESS; general push 47911320875 and PR 47911332031 SUCCESS. Drive journal created and read back. Runtime server.cjs and seven modules still MySQL/SQLite; only nine core tables migrated; no production changes | Next: migrate all operational schemas/modules, wire PostgreSQL runtime, run full app tests and backup/restore, update CI; PR remains draft and unmerged
+
 - 2026-12-07 21:58 EST | Taktak | codex/postgres-migration-20261207 → PR #14 | partial | Previous head 33b72540 PostgreSQL and general CI green; core nine-table schema and concurrent counter test committed | Next: verify new CI, port operational schemas and runtime queries; no merge or production changes
 
 - 2026-12-07 15:25 EST | Taktak — ChatGPT | codex/postgres-migration-20261207 → PR #14 | partial | pg 8.16.3 and lockfile verified; workflow 47885048747 green; added pool, migration runner and real PostgreSQL 16 CI tests | Next: verify integration CI, port actual schemas and all runtime modules; no production changes
