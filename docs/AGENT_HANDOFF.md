@@ -1,5 +1,26 @@
 # DELIADEN.CA — Agent handoff
 
+## Checkpoint — 2026-12-08 16:35 EST — Finalisation resume
+
+- Main remains `a1062a0431fd315cd8b65de81e01d2a545ab46cf`; latest verified main push CI run `47735265680` SUCCESS. The later main run `47856990353` is CANCELLED, not a new passing release receipt.
+- Active PostgreSQL migration PR #14 remains DRAFT and UNMERGED. Exact head `f5efcafda718eba6fb67bfbd316c425b31acd454`.
+- Exact-head PostgreSQL integration CI: push `48000082687` SUCCESS and PR `48000088340` SUCCESS. Exact-head general Deli Aden CI: push `48000082745` SUCCESS and PR `48000088647` SUCCESS. These are passing checks for the current partial candidate, not proof of complete runtime PostgreSQL parity.
+- Delivered source increments visible on PR #14: `pg` dependency/lockfile, PostgreSQL pool and ordered migration runner, transaction executor, initial core schema (nine table families), real PostgreSQL 16 integration tests for foundation/counter and SMS log persistence, plus PostgreSQL branches for SMS persistence. Existing MySQL/SQLite runtime paths remain.
+- Still incomplete and release-blocking: `server.cjs` runtime selection/wiring to PostgreSQL `DATABASE_URL`; complete schema/migrations for every operational table; port every query in customers, payments, refunds, SMS, drivers, inventory and TAKATAK modules; remove legacy production MySQL/SQLite dialect paths; run full real PostgreSQL checkout, consent, idempotent webhooks, refund, outbox, sessions/OTP, workers, kitchen/dispatch and inventory coverage; prove non-destructive data migration, backup and restore. PR #14 explicitly says partial; do not merge as complete.
+- PR #12 remains open as the temporary fail-closed guard against production LIVE ordering before PostgreSQL is ready. No operational production deployment.
+- Existing hard owner blockers remain: issue #4 registrar/domain status and authenticated Coolify operator access; issue #3 restaurant settings and real Stripe/SMTP/SMS/kitchen/driver/inventory/TAKATAK acceptance; issue #2 historical public .env exposure rotation status and owner-approved history cleanup. Never reveal secret values, alter existing Stripe keys, buy/renew domain, change DNS or providers, or send customer/provider messages without Matt's item-specific approval.
+- Competitor parity: Square Online Canada audit is in `docs/COMPETITOR_SQUARE_ONLINE.md`; customer reorder/favorites already existed and menu sharing was added/merged in PR #13. QR table ordering, POS sync, loyalty and social ordering remain absent/unverified and should not be faked.
+- Google Drive connector lookup returned Google Drive as DISABLED_BY_ADMIN / NOT_AVAILABLE. No Drive project note could be read or updated during this turn. Earlier Drive journal link is retained in the historical checkpoint below; do not state that Drive was updated now. Need restore an authorized Drive route before dual-writing.
+- No DNS, registrar, Coolify, production database, provider, secret or commercial setting changed. No purchase, subscription, payment, live customer order, outbound message or deployment performed.
+- Completion email to takatak@muse.ai is intentionally NOT sent: user specified it as the completion signal, and the project is not complete or LIVE. Send only after all production gates and live receipts pass.
+- Next sequence: finish PostgreSQL end-to-end conversion and restore proof on PR #14; review and merge only after complete CI; obtain owner/registrar and Coolify access; resolve secret exposure with owner-controlled procedure; perform per-item provider/restaurant acceptance; publish exact reviewed main SHA and verify revision/digest, database persistence, DNS/TLS and real customer journey. Then update Drive + GitHub notes and send the requested completion email.
+
+Signed — ChatGPT for Taktak
+
+---
+
+# DELIADEN.CA — Agent handoff
+
 ## Checkpoint — 2026-12-08 00:29 EST — PostgreSQL foundation CI
 
 - PR #14 current head at checkpoint: 390da07a591bd01ee5bb520940badfb83d7df8e8; remains draft and unmerged.
