@@ -3,12 +3,27 @@
 const { Pool } = require("pg");
 
 function createPostgresPool(env = process.env) {
-  if (!env.DATABASE_URL) throw new Error("DATABASE_URL is required for PostgreSQL");
-  const url = new URL(env.DATABASE_URL);
-  if (!["postgres:", "postgresql:"].includes(url.protocol)) {
-    throw new Error("DATABASE_URL must use PostgreSQL");
+  if (env.DATABASE_URL) {
+    const url = new URL(env.DATABASE_URL);
+    if (!["postgres:", "postgresql:"].includes(url.protocol)) {
+      throw new Error("DATABASE_URL must use PostgreSQL");
+    }
+    return new Pool({ connectionString: env.DATABASE_URL, max: 10 });
   }
-  return new Pool({ connectionString: env.DATABASE_URL, max: 10 });
+
+  // CI uses a disposable local PostgreSQL service with trust authentication;
+  // no password or connection URI is stored in the repository.
+  if (env.PGHOST && env.PGDATABASE) {
+    return new Pool({
+      host: env.PGHOST,
+      port: Number(env.PGPORT || 5432),
+      database: env.PGDATABASE,
+      user: env.PGUSER || undefined,
+      max: 10,
+    });
+  }
+
+  throw new Error("DATABASE_URL is required for PostgreSQL");
 }
 
 // Migrations must be ordered, immutable and contain native PostgreSQL SQL.
