@@ -4,8 +4,8 @@ const assert = require("node:assert/strict");
 const { createPostgresPool, migratePostgres } = require("../server-postgres.cjs");
 const { createTransaction, get, run } = require("../server-transaction.cjs");
 
-test("real PostgreSQL migration and atomic writes", { skip: !process.env.DELI_PG_TEST_URL }, async () => {
-  const pool = createPostgresPool({ DATABASE_URL: process.env.DELI_PG_TEST_URL });
+test("real PostgreSQL migration and atomic writes", { skip: !process.env.DELI_PG_TEST_HOST }, async () => {
+  const pool = createPostgresPool({ PGHOST: process.env.DELI_PG_TEST_HOST, PGPORT: process.env.DELI_PG_TEST_PORT, PGUSER: process.env.DELI_PG_TEST_USER, PGDATABASE: process.env.DELI_PG_TEST_DATABASE });
   try {
     const migrations = [{ version: 1, sql: "CREATE TABLE deli_pg_probe (id INTEGER PRIMARY KEY, value TEXT NOT NULL)" }];
     await migratePostgres(pool, migrations);
@@ -21,8 +21,8 @@ test("real PostgreSQL migration and atomic writes", { skip: !process.env.DELI_PG
   } finally { await pool.end(); }
 });
 
-test("core application schema and concurrent counter allocation", { skip: !process.env.DELI_PG_TEST_URL }, async () => {
-  const pool = createPostgresPool({ DATABASE_URL: process.env.DELI_PG_TEST_URL });
+test("core application schema and concurrent counter allocation", { skip: !process.env.DELI_PG_TEST_HOST }, async () => {
+  const pool = createPostgresPool({ PGHOST: process.env.DELI_PG_TEST_HOST, PGPORT: process.env.DELI_PG_TEST_PORT, PGUSER: process.env.DELI_PG_TEST_USER, PGDATABASE: process.env.DELI_PG_TEST_DATABASE });
   try {
     const migrations = require("../server-postgres-schema.cjs");
     await migratePostgres(pool, migrations);
@@ -40,8 +40,8 @@ test("core application schema and concurrent counter allocation", { skip: !proce
   } finally { await pool.end(); }
 });
 
-test("PostgreSQL SMS log persistence without external send", { skip: !process.env.DELI_PG_TEST_URL }, async () => {
-  const pool = createPostgresPool({ DATABASE_URL: process.env.DELI_PG_TEST_URL });
+test("PostgreSQL SMS log persistence without external send", { skip: !process.env.DELI_PG_TEST_HOST }, async () => {
+  const pool = createPostgresPool({ PGHOST: process.env.DELI_PG_TEST_HOST, PGPORT: process.env.DELI_PG_TEST_PORT, PGUSER: process.env.DELI_PG_TEST_USER, PGDATABASE: process.env.DELI_PG_TEST_DATABASE });
   try {
     await migratePostgres(pool, require("../server-postgres-schema.cjs"));
     const { createSms } = require("../server-sms.cjs");
