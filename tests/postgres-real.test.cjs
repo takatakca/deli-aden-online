@@ -39,3 +39,19 @@ test("core application schema and concurrent counter allocation", { skip: !proce
     assert.equal(new Set(values).size, 8);
   } finally { await pool.end(); }
 });
+
+test("PostgreSQL SMS log persistence without external send", { skip: !process.env.DELI_PG_TEST_URL }, async () => {
+  const pool = createPostgresPool({ DATABASE_URL: process.env.DELI_PG_TEST_URL });
+  try {
+    await migratePostgres(pool, require("../server-postgres-schema.cjs"));
+    const { createSms } = require("../server-sms.cjs");
+    const sms = createSms({ kind: "postgres", _pool: pool });
+    await sms.init();
+    const result = await sms.send({ to: "", type: "pg_probe", body: "local only" });
+    assert.equal(result.reason, "invalid_phone");
+    const logs = await sms.listLogs({ status: "skipped" });
+    const row = logs.find(item => item.message_type === "pg_probe");
+    assert.ok(row);
+    assert.equal((await sms.getLog(row.id)).error, "invalid_phone");
+  } finally { await pool.end(); }
+});
