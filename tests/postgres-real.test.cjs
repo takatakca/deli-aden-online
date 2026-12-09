@@ -434,3 +434,35 @@ test("PostgreSQL inventory module creates ingredients and records stock adjustme
     await pool.end();
   }
 });
+
+
+test("PostgreSQL TAKATAK queue persists skipped events without external delivery", { skip: !process.env.DELI_PG_TEST_HOST }, async () => {
+  const pool = createPostgresPool({
+    PGHOST: process.env.DELI_PG_TEST_HOST,
+    PGPORT: process.env.DELI_PG_TEST_PORT,
+    PGDATABASE: process.env.DELI_PG_TEST_DATABASE,
+  });
+  const previousEnabled = process.env.TAKATAK_INTEGRATION_ENABLED;
+  process.env.TAKATAK_INTEGRATION_ENABLED = "false";
+  const externalId = "pg-ci-" + Date.now();
+  try {
+    await migratePostgres(pool, require("../server-postgres-schema.cjs"));
+    const { createTakatak } = require("../server-takatak.cjs");
+    const takatak = createTakatak({ dbApi: { kind: "postgres", _pool: pool } });
+    await takatak.init();
+    await takatak.enqueue("merchant.order.created", {
+      order: { id: 987654, order_number: externalId, status: "new", total: 12.5 },
+    }, externalId);
+    const diagnostics = await takatak.diagnostics();
+    assert.equal(diagnostics.enabled, false);
+    assert.equal(diagnostics.skipped_events, 1);
+    const recent = await takatak.recent(5);
+    assert.ok(recent.some(row => row.external_id === externalId && row.status === "skipped"));
+    takatak.stop();
+  } finally {
+    await pool.query("DELETE FROM integration_events WHERE provider='takatak' AND external_id=$1", [externalId]);
+    if (previousEnabled === undefined) delete process.env.TAKATAK_INTEGRATION_ENABLED;
+    else process.env.TAKATAK_INTEGRATION_ENABLED = previousEnabled;
+    await pool.end();
+  }
+});
