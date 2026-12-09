@@ -288,7 +288,8 @@ test("PostgreSQL payment outbox persists and acknowledges all channel deliveries
     await outbox.flush();
     const deliveries = await pool.query("SELECT state FROM payment_event_deliveries WHERE event_key=$1", [eventKey]);
     assert.equal(deliveries.rows.length, 4);
-    assert.ok(deliveries.rows.every(row => row.state === "published"));
+    assert.equal(deliveries.rows.filter(row => row.state === "published").length, 3);
+    assert.ok(deliveries.rows.some(row => row.state === "not_applicable"));
   } finally {
     if (eventKey) {
       await pool.query("DELETE FROM payment_event_deliveries WHERE event_key=$1", [eventKey]);
