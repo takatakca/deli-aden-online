@@ -155,3 +155,94 @@ test("PostgreSQL driver OTP, PIN login, one-time OTP and hashed sessions", { ski
     await pool.end();
   }
 });
+
+
+test("PostgreSQL customer signup, sessions, addresses and favorites", { skip: !process.env.DELI_PG_TEST_HOST }, async () => {
+  const pool = createPostgresPool({
+    PGHOST: process.env.DELI_PG_TEST_HOST,
+    PGPORT: process.env.DELI_PG_TEST_PORT,
+    PGDATABASE: process.env.DELI_PG_TEST_DATABASE,
+  });
+  let customerId;
+  try {
+    await migratePostgres(pool, require("../server-postgres-schema.cjs"));
+    const routes = new Map();
+    const app = {
+      post(path, ...handlers) { routes.set("POST " + path, handlers); },
+      get(path, ...handlers) { routes.set("GET " + path, handlers); },
+      patch(path, ...handlers) { routes.set("PATCH " + path, handlers); },
+      delete(path, ...handlers) { routes.set("DELETE " + path, handlers); },
+    };
+    const passThroughLimit = () => (_req, _res, next) => next();
+    const { mountCustomers } = require("../server-customers.cjs");
+    await mountCustomers(app, {
+      kind: "postgres",
+      postgresPool: pool,
+      rateLimit: passThroughLimit,
+      requireAdmin(_req, _res, next) { next(); },
+    });
+    function response() {
+      return {
+        statusCode: 200,
+        status(code) { this.statusCode = code; return this; },
+        json(body) { this.body = body; return this; },
+      };
+    }
+    const email = "pg-customer-" + Date.now() + "@example.test";
+    const signup = response();
+    await routes.get("POST /api/customers/signup").at(-1)(
+      { body: { email, password: "test-password-456", name: "Postgres Customer", phone: "+15551234567" }, header: () => "integration-test" },
+      signup
+    );
+    assert.equal(signup.statusCode, 200);
+    assert.ok(signup.body.token);
+    customerId = signup.body.customer.id;
+    const session = await pool.query("SELECT token_hash, expires_at FROM customer_sessions WHERE customer_id=$1", [customerId]);
+    assert.equal(session.rows.length, 1);
+    assert.notEqual(session.rows[0].token_hash, signup.body.token);
+    assert.ok(new Date(session.rows[0].expires_at).getTime() > Date.now());
+
+    const auth = routes.get("GET /api/customers/me")[0];
+    const req = { body: {}, params: {}, query: {}, header(name) { return name === "authorization" ? "Bearer " + signup.body.token : ""; } };
+    const me = response();
+    await new Promise((resolve, reject) => {
+      auth(req, me, resolve).catch(reject);
+    });
+    assert.equal(req.customerId, customerId);
+
+    const address = response();
+    await routes.get("POST /api/customers/me/addresses").at(-1)(
+      { ...req, body: { address: "100 Test Street", label: "Test", is_default: true } },
+      address
+    );
+    assert.equal(address.statusCode, 200);
+    assert.ok(address.body.id);
+    const savedAddress = await pool.query("SELECT address, is_default FROM customer_addresses WHERE id=$1", [address.body.id]);
+    assert.equal(savedAddress.rows[0].address, "100 Test Street");
+    assert.equal(Number(savedAddress.rows[0].is_default), 1);
+
+    const favorite = response();
+    await routes.get("POST /api/customers/me/favorites").at(-1)(
+      { ...req, body: { label: "Test favorite", items: [{ itemId: "test-item", quantity: 1 }] } },
+      favorite
+    );
+    assert.equal(favorite.statusCode, 200);
+    const savedFavorite = await pool.query("SELECT label, items_json FROM customer_favorites WHERE id=$1", [favorite.body.id]);
+    assert.equal(savedFavorite.rows[0].label, "Test favorite");
+    assert.equal(JSON.parse(savedFavorite.rows[0].items_json)[0].itemId, "test-item");
+
+    const logout = response();
+    await routes.get("POST /api/customers/logout").at(-1)({ ...req }, logout);
+    assert.equal(logout.body.ok, true);
+    const revoked = await pool.query("SELECT id FROM customer_sessions WHERE customer_id=$1", [customerId]);
+    assert.equal(revoked.rows.length, 0);
+  } finally {
+    if (customerId) {
+      await pool.query("DELETE FROM customer_addresses WHERE customer_id=$1", [customerId]);
+      await pool.query("DELETE FROM customer_favorites WHERE customer_id=$1", [customerId]);
+      await pool.query("DELETE FROM customer_sessions WHERE customer_id=$1", [customerId]);
+      await pool.query("DELETE FROM customers WHERE id=$1", [customerId]);
+    }
+    await pool.end();
+  }
+});
