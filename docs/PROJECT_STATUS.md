@@ -1,5 +1,25 @@
 # DELIADEN.CA — Project status
 
+## Current continuation — 2026-12-09 — PostgreSQL operational modules
+
+Active candidate: PR #14, branch `codex/postgres-migration-20261207`, draft and unmerged. Latest code head: `f3aa04cb9c689b1fe4ef5afff5fe761d70adf2d2`.
+
+- Driver runtime PostgreSQL path: `server-drivers.cjs` supports OTP/PIN login, cryptographically generated OTP, atomic one-time OTP consumption, hashed 12-hour sessions, session verification/logout, driver events, assignment lifecycle and shift-online updates. DDL comes from central migrations.
+- Customer runtime PostgreSQL path: `server-customers.cjs` supports signup/login, hashed/revocable sessions, profiles, addresses, favorites, order history and admin customer queries. Password-reset tokens are no longer printed in logs.
+- Payments data-access path: `server-payments.cjs` supports PostgreSQL reads/writes, coupon CRUD and locking through PostgreSQL transactions; central schema covers payments, refunds, coupons and payment-related order columns.
+- Payment/refund durability: `server-payment-outbox.cjs` and `server-refunds.cjs` use central PostgreSQL schema, PostgreSQL row locks and transaction helper with positional-placeholder translation. Refund request persistence is migration-owned.
+- Central ordered schema versions: v100 core, v110 driver tables/columns, v111 unique driver session token hash, v120 customer accounts, v130 merchant handoff, v140 payment outbox, v150 refund requests, v160 payments/refunds/coupons.
+- Real PostgreSQL tests added for driver OTP/PIN, OTP replay prevention, hashed sessions and logout; customer signup/session/address/favorites; payment outbox channel acknowledgements; and payment-module coupon persistence.
+- Earlier CI on SHA `163c4fe371c21c94356dd51dfa0da56ad1ed0a88` failed due the then-malformed migration array. That array was corrected and ordered. The latest exact-head runs for `f3aa04cb9c689b1fe4ef5afff5fe761d70adf2d2` are still running: push PostgreSQL 48323147946, push general CI 48323147966, PR PostgreSQL 48323173077, PR general CI 48323172959. No success conclusion yet.
+- Google Drive connector remains `DISABLED_BY_ADMIN / NOT_AVAILABLE`; no Drive read/write is possible. Administrator must restore access. GitHub project notes are updated; Drive notes remain unchanged.
+- Remaining code P0: inventory module/schema; TAKATAK integration event worker/schema; full `server.cjs` PostgreSQL bootstrap using `DATABASE_URL` and fail-closed production selection; end-to-end checkout/webhook/refund/kitchen/dispatch/provider journeys; safe data migration rehearsal; persistent backup/restore.
+- Owner-side blockers: authenticated Coolify access, registrar/domain recovery, historical exposed-secret rotation verification, restaurant and provider acceptance. No production database, credentials, DNS, Coolify, provider, payment, customer message or deployment touched.
+- PR #14 remains draft/unmerged. Project NOT LIVE / NOT complete. Do not send completion email before all production gates pass.
+
+Production remains blocked. Older checkpoints below are historical.
+
+---
+
 ## Current continuation — 2026-12-09 — Driver and customer PostgreSQL runtime slice
 
 Active candidate: PR #14, branch `codex/postgres-migration-20261207`, draft and unmerged. Latest code head before this documentation checkpoint: `5403f59cfd4a3956db2cbedd7ae60c89141564d4`.
