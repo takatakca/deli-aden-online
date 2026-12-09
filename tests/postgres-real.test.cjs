@@ -450,14 +450,18 @@ test("PostgreSQL TAKATAK queue persists skipped events without external delivery
     const { createTakatak } = require("../server-takatak.cjs");
     const takatak = createTakatak({ dbApi: { kind: "postgres", _pool: pool } });
     await takatak.init();
+    const routes = new Map();
+    const app = { get(path, ...handlers) { routes.set(path, handlers); } };
+    takatak.mount(app, { requireAdmin(_req, _res, next) { next(); } });
     await takatak.enqueue("merchant.order.created", {
       order: { id: 987654, order_number: externalId, status: "new", total: 12.5 },
     }, externalId);
     const diagnostics = await takatak.diagnostics();
     assert.equal(diagnostics.enabled, false);
     assert.equal(diagnostics.skipped_events, 1);
-    const recent = await takatak.recent(5);
-    assert.ok(recent.some(row => row.external_id === externalId && row.status === "skipped"));
+    const res = { json(body) { this.body = body; } };
+    await routes.get("/api/admin/integrations/takatak").at(-1)({}, res);
+    assert.ok(res.body.recent.some(row => row.external_id === externalId && row.status === "skipped"));
     takatak.stop();
   } finally {
     await pool.query("DELETE FROM integration_events WHERE provider='takatak' AND external_id=$1", [externalId]);
