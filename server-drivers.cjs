@@ -170,7 +170,7 @@ function createDrivers({ dbApi, sms, realtime, emitOrderStatus }) {
     const token = randToken(24);
     const tokenHash = sha256(token);
     const expires = new Date(Date.now() + SESSION_TTL_HOURS * 3600 * 1000);
-    const expStr = expires.toISOString();
+    const expStr = isMysql ? expires.toISOString().slice(0, 19).replace("T", " ") : expires.toISOString();
     await q("INSERT INTO driver_sessions (driver_id, token_hash, expires_at) VALUES (?,?,?)", [driverId, tokenHash, expStr]);
     await q("UPDATE driver_users SET last_login_at=CURRENT_TIMESTAMP WHERE driver_id=?", [driverId]);
     return { token, expires_at: expires.toISOString() };
