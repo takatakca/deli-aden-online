@@ -1,5 +1,22 @@
 # DELIADEN.CA — Agent handoff
 
+## Checkpoint — 2026-12-09 — Driver and customer PostgreSQL runtime slice
+
+- Re-read `AGENTS.md`, `WORKLOG.md`, `docs/PROJECT_STATUS.md`, `docs/TASK_QUEUE.md` and this handoff before work. PR #14 is open, draft, unmerged.
+- Latest code head: `5403f59cfd4a3956db2cbedd7ae60c89141564d4`. Documentation checkpoints are committed separately; fetch PR head before next code change.
+- Driver module: PostgreSQL branch in `server-drivers.cjs`; positional placeholders correctly converted to native PostgreSQL parameters; schema init relies on central migrations; OTP generation uses crypto.randomInt; OTP is consumed atomically; PIN/OTP login creates hashed 12-hour sessions; auth validates persisted session; new logout revokes session; assignment and shift updates use PostgreSQL-compatible timestamps/queries.
+- Customer module: `server-customers.cjs` has PostgreSQL query/insert DAL; inserts use RETURNING id; schema init relies on central migrations; signup/login, customer sessions, profile, addresses, favorites and order-history queries use PostgreSQL. Password-reset token logging was removed.
+- Central schema versions now ordered 100, 110, 111, 120. Real-PG tests added for driver OTP/PIN/session/logout and customer signup/session/address/favorite flows.
+- CI caveat: code SHA `163c4fe371c21c94356dd51dfa0da56ad1ed0a88` failed PostgreSQL integration because schema JS was malformed; general CI's only reported error was the corresponding parse error at `server-postgres-schema.cjs`. Migration list was repaired and ordered; customer placeholder regex was corrected. Exact-head CI for `5403f59cfd4a3956db2cbedd7ae60c89141564d4` has no workflow/status result reported yet. Recheck and fix any failures before claiming success.
+- Google Drive rechecked: `DISABLED_BY_ADMIN / NOT_AVAILABLE`; no read/write route. Exact access requirement: administrator re-enables Google Drive connector. GitHub notes are updated; Drive notes remain unchanged.
+- Remaining code: convert `server.cjs` bootstrap to `DATABASE_URL` and fail closed; migrate payments/refunds/outbox, inventory, TAKATAK and remaining operational modules; add real PostgreSQL E2E tests for checkout, webhook idempotency, refunds, workers, inventory, kitchen/dispatch and provider handoff; rehearse safe data migration; prove persistent backup/restore.
+- Production blockers: authenticated Coolify and registrar/domain recovery; owner-controlled verification/rotation of historical exposed secrets; restaurant/provider acceptance and real production receipts. No production data/credentials, DNS, provider, payment, customer message or deployment touched.
+- PR #14 remains draft/unmerged. Project NOT LIVE. Do not send completion email before all production release gates pass.
+
+Signed — ChatGPT for Taktak
+
+---
+
 ## Checkpoint — 2026-12-09 01:56 EST — PostgreSQL driver schema slice
 
 - Re-read `AGENTS.md`, top of `WORKLOG.md`, `docs/PROJECT_STATUS.md`, `docs/TASK_QUEUE.md`, and this handoff before continuing. Active PR #14 remains draft/unmerged; exact head after this slice: `d5ac5fe9b2d0b8b133e82ddd8667e02e0cdc90f0`.
