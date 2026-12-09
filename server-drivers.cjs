@@ -278,8 +278,13 @@ function createDrivers({ dbApi, sms, realtime, emitOrderStatus }) {
         if (u.otp_hash && u.otp_expires_at) {
           const exp = u.otp_expires_at instanceof Date ? u.otp_expires_at.getTime() : Date.parse(u.otp_expires_at);
           if (exp && exp > Date.now() && await bcrypt.compare(code, u.otp_hash)) {
-            ok = true;
-            await q("UPDATE driver_users SET otp_hash=NULL, otp_expires_at=NULL WHERE driver_id=?", [found.driver.id]);
+            const expiryCheck = isPostgres || isMysql ? "CURRENT_TIMESTAMP" : "datetime('now')";
+            const consumed = await q(
+              "UPDATE driver_users SET otp_hash=NULL, otp_expires_at=NULL WHERE driver_id=? AND otp_hash=? AND otp_expires_at > " + expiryCheck,
+              [found.driver.id, u.otp_hash]
+            );
+            const changed = consumed.rowCount ?? consumed.affectedRows ?? consumed.changes ?? 0;
+            ok = changed > 0;
           }
         }
         // Try PIN
@@ -288,6 +293,13 @@ function createDrivers({ dbApi, sms, realtime, emitOrderStatus }) {
 
         const sess = await createSession(found.driver.id);
         res.json({ ok: true, token: sess.token, expires_at: sess.expires_at, driver: { id: found.driver.id, name: found.driver.name, phone: found.driver.phone } });
+      } catch (err) { console.error(err); res.status(500).json({ error: "Erreur" }); }
+    });
+
+    app.post("/api/driver/logout", driverAuth, async (req, res) => {
+      try {
+        await q("DELETE FROM driver_sessions WHERE id=? AND driver_id=?", [req.driverSessionId, req.driver.id]);
+        res.json({ ok: true });
       } catch (err) { console.error(err); res.status(500).json({ error: "Erreur" }); }
     });
 
