@@ -4,6 +4,11 @@ const get = (sql, params = []) => ({ kind: "get", sql, params });
 const all = (sql, params = []) => ({ kind: "all", sql, params });
 const run = (sql, params = []) => ({ kind: "run", sql, params });
 
+function postgresSql(sql) {
+  let index = 0;
+  return sql.replace(/\\?/g, () => "$" + (++index));
+}
+
 // No await is permitted inside a SQLite transaction. Generators also keep every
 // MySQL statement on the same connection until commit/rollback completes.
 function createTransaction({ kind, mysqlPool, sqliteDb, postgresPool }) {
@@ -23,7 +28,7 @@ function createTransaction({ kind, mysqlPool, sqliteDb, postgresPool }) {
           const op = step.value;
           // PostgreSQL callers must supply native $1 parameters and RETURNING
           // where generated identifiers are required.
-          const result = await conn.query(op.sql, op.params);
+          const result = await conn.query(postgresSql(op.sql), op.params);
           step = iterator.next(op.kind === "get" ? result.rows[0] || null
             : op.kind === "all" ? result.rows : result);
         }
