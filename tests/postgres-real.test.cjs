@@ -250,3 +250,50 @@ test("PostgreSQL customer signup, sessions, addresses and favorites", { skip: !p
     await pool.end();
   }
 });
+
+
+test("PostgreSQL payment outbox persists and acknowledges all channel deliveries", { skip: !process.env.DELI_PG_TEST_HOST }, async () => {
+  const pool = createPostgresPool({
+    PGHOST: process.env.DELI_PG_TEST_HOST,
+    PGPORT: process.env.DELI_PG_TEST_PORT,
+    PGDATABASE: process.env.DELI_PG_TEST_DATABASE,
+  });
+  let eventKey;
+  try {
+    await migratePostgres(pool, require("../server-postgres-schema.cjs"));
+    const { createPaymentOutbox } = require("../server-payment-outbox.cjs");
+    const { createTransaction } = require("../server-transaction.cjs");
+    const handlers = Object.fromEntries(["realtime", "merchant", "sms_customer", "sms_admin"].map(channel => [
+      channel, async () => ({ state: "published", receipt: "ci:" + channel }),
+    ]));
+    const deps = { kind: "postgres", postgresPool: pool, paymentEventHandlers: handlers };
+    const outbox = createPaymentOutbox(deps);
+    await outbox.init();
+    const db = createTransaction(deps);
+    eventKey = await db(function* () {
+      return yield* outbox.enqueue({
+        source: "postgres-ci-payment-event-" + Date.now(),
+        orderId: 987654,
+        type: "payment_succeeded",
+        payload: { test: true },
+      });
+    }, true);
+    assert.ok(eventKey);
+    const stored = await pool.query("SELECT event_type, payload_json FROM payment_events WHERE event_key=$1", [eventKey]);
+    assert.equal(stored.rows[0].event_type, "payment_succeeded");
+    assert.equal(JSON.parse(stored.rows[0].payload_json).test, true);
+    const queued = await pool.query("SELECT COUNT(*)::int AS count FROM payment_event_deliveries WHERE event_key=$1", [eventKey]);
+    assert.equal(queued.rows[0].count, 4);
+
+    await outbox.flush();
+    const deliveries = await pool.query("SELECT state FROM payment_event_deliveries WHERE event_key=$1", [eventKey]);
+    assert.equal(deliveries.rows.length, 4);
+    assert.ok(deliveries.rows.every(row => row.state === "published"));
+  } finally {
+    if (eventKey) {
+      await pool.query("DELETE FROM payment_event_deliveries WHERE event_key=$1", [eventKey]);
+      await pool.query("DELETE FROM payment_events WHERE event_key=$1", [eventKey]);
+    }
+    await pool.end();
+  }
+});
