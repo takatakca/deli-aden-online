@@ -112,15 +112,13 @@ function safePayload(event_type, data) {
 }
 
 function createTakatak({ dbApi }) {
-  const pool = () => (dbApi.kind === "mysql" || dbApi.kind === "postgres" ? dbApi._pool : null);
+  const pool = () => (dbApi.kind === "mysql" ? dbApi._pool : null);
   const sqlite = () => (dbApi.kind === "sqlite" ? dbApi._db : null);
   let lastSuccessAt = null;
   let workerTimer = null;
 
   async function init() {
-    if (dbApi.kind === "postgres") {
-      // Versioned PostgreSQL migrations create integration_events and payment_merchant_handoffs.
-    } else if (dbApi.kind === "mysql" && pool()) {
+    if (dbApi.kind === "mysql" && pool()) {
       await pool().query(`CREATE TABLE IF NOT EXISTS integration_events (
         id INT AUTO_INCREMENT PRIMARY KEY,
         provider VARCHAR(40) NOT NULL,
@@ -152,14 +150,12 @@ function createTakatak({ dbApi }) {
       )`);
       sqlite().exec("CREATE INDEX IF NOT EXISTS idx_int_status ON integration_events(provider, status)");
     }
-    if (dbApi.kind !== "postgres") {
-      const db = createTransaction({ kind: dbApi.kind, mysqlPool: pool(), sqliteDb: sqlite(), postgresPool: dbApi.kind === "postgres" ? pool() : undefined });
-      await db(function* () {
-        yield run("CREATE TABLE IF NOT EXISTS payment_merchant_handoffs (" +
-          "event_key VARCHAR(64) PRIMARY KEY, integration_event_id BIGINT NOT NULL)" +
-          (dbApi.kind === "mysql" ? " ENGINE=InnoDB DEFAULT CHARSET=utf8mb4" : ""));
-      });
-    }
+    const db = createTransaction({ kind: dbApi.kind, mysqlPool: pool(), sqliteDb: sqlite() });
+    await db(function* () {
+      yield run("CREATE TABLE IF NOT EXISTS payment_merchant_handoffs (" +
+        "event_key VARCHAR(64) PRIMARY KEY, integration_event_id BIGINT NOT NULL)" +
+        (dbApi.kind === "mysql" ? " ENGINE=InnoDB DEFAULT CHARSET=utf8mb4" : ""));
+    });
     startWorker();
   }
 
@@ -174,8 +170,6 @@ function createTakatak({ dbApi }) {
           "INSERT INTO integration_events (provider, event_type, external_id, payload_json, status, next_retry_at) VALUES (?,?,?,?,?,NOW())",
           [PROVIDER, event_type, ext, payload, ENABLED && configured() ? "pending" : "skipped"],
         );
-      } else if (dbApi.kind === "postgres" && pool()) {
-        await pool().query("INSERT INTO integration_events (provider, event_type, external_id, payload_json, status, next_retry_at) VALUES ($1,$2,$3,$4,$5,NOW())", [PROVIDER, event_type, ext, payload, ENABLED && configured() ? "pending" : "skipped"]);
       } else if (dbApi.kind === "sqlite" && sqlite()) {
         sqlite()
           .prepare(
@@ -203,9 +197,9 @@ function createTakatak({ dbApi }) {
         (dbApi.kind === "mysql" ? " FOR UPDATE" : ""), [event.key]);
       if (previous) return previous.integration_event_id;
       const result = yield run("INSERT INTO integration_events " +
-        "(provider,event_type,external_id,payload_json,status,next_retry_at) VALUES (?,?,?,?,?,?)" + (dbApi.kind === "postgres" ? " RETURNING id" : ""),
+        "(provider,event_type,external_id,payload_json,status,next_retry_at) VALUES (?,?,?,?,?,?)",
         [PROVIDER, event_type, String(external_id || "").slice(0, 80), JSON.stringify(payload), "pending", nowSqlite()]);
-      const eventId = result.insertId || result.rows?.[0]?.id || Number(result.lastInsertRowid);
+      const eventId = result.insertId || Number(result.lastInsertRowid);
       yield run("INSERT INTO payment_merchant_handoffs (event_key,integration_event_id) VALUES (?,?)", [event.key, eventId]);
       return eventId;
     }, true);
