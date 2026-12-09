@@ -144,7 +144,7 @@ async function mountCustomers(app, ctx) {
   }
 
   // ---- DAL ----
-  const pgSql = (sql) => { let i = 0; return sql.replace(/\\?/g, () => "$" + (++i)); };
+  const pgSql = (sql) => { let i = 0; return sql.replace(/\?/g, () => "$" + (++i)); };
   const q = (sql, params = []) => isPostgres
     ? postgresPool.query(pgSql(sql), params).then((r) => r.rows)
     : isMysql ? mysqlPool.query(sql, params).then(([r]) => r)
