@@ -1,5 +1,21 @@
 # DELIADEN.CA — Agent handoff
 
+## Checkpoint — 2026-12-09 — PostgreSQL module conversion and test results
+
+- Re-read `AGENTS.md`, `WORKLOG.md`, `docs/PROJECT_STATUS.md`, `docs/TASK_QUEUE.md` and this handoff. PR #14 remains open, draft, unmerged.
+- Latest code head: `4e906480becf3abd9cc537b4db1df6775ca90ec2`.
+- Drivers, customers, payments/coupons, outbox/refunds, inventory and TAKATAK have PostgreSQL runtime slices and central migrations v100, v110, v111, v120, v130, v140, v150, v160, v170.
+- PostgreSQL integration passed **12/12** on both push run 48324755778 and PR run 48324774688. Tests cover core migration/idempotency, SMS log persistence, driver OTP/PIN/session/logout, customer signup/session/address/favorites, payment outbox acknowledgements, coupon CRUD, inventory stock adjustment/low stock, TAKATAK queue persistence and idempotent payment handoff, and transaction commit/rollback.
+- General Deli Aden CI PR run 48324774927 is being rerun after earlier workflow concurrency cancellation; await final build/syntax/security/native-preview result.
+- Google Drive connector remains `DISABLED_BY_ADMIN / NOT_AVAILABLE`; no Drive read/write route. Administrator must restore it. GitHub notes are current.
+- Remaining: production bootstrap in `server.cjs` using `DATABASE_URL`, ordered migrations before module initialization and fail-closed PostgreSQL-only production; full real-PG checkout/webhook/idempotency/refund/outbox/inventory/kitchen/dispatch/merchant E2E; safe data migration rehearsal and persistent backup/restore proof.
+- Production blockers: authenticated Coolify and registrar/domain access, owner verification of historical secret rotation, restaurant/provider acceptance. No production DB/credentials, DNS, provider, payments, customer communication or deployment touched.
+- PR #14 remains draft/unmerged; project NOT LIVE. Do not send completion email until all release gates pass.
+
+Signed — ChatGPT for Taktak
+
+---
+
 ## Checkpoint — 2026-12-09 — PostgreSQL modules and TAKATAK idempotency
 
 - Re-read `AGENTS.md`, `WORKLOG.md`, `docs/PROJECT_STATUS.md`, `docs/TASK_QUEUE.md` and this handoff. PR #14 remains open, draft, unmerged.
