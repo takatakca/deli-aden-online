@@ -133,6 +133,10 @@ test("PostgreSQL driver OTP, PIN login, one-time OTP and hashed sessions", { ski
     });
     assert.equal(nextCalled, true);
     assert.equal(authReq.driver.id, driverId);
+    const logout = response();
+    await routes.get("POST /api/driver/logout").at(-1)(authReq, logout);
+    assert.equal(logout.body.ok, true);
+    assert.equal(await drivers.verifySessionToken(token), null, "logout revokes the persisted session");
 
     const replay = response();
     await routes.get("POST /api/driver/login").at(-1)({ body: { phone, code: otp } }, replay);
