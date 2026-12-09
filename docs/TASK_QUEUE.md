@@ -1,5 +1,18 @@
 # DELIADEN.CA — Task queue
 
+## Current continuation — 2026-12-09 — PostgreSQL production parity
+
+1. **P0 — Runtime bootstrap**: wire `server.cjs` to PostgreSQL pool using `DATABASE_URL`; refuse production startup without PostgreSQL; run ordered migrations before mounting modules. No production deployment until proven.
+2. **P0 — Remaining modules**: port payments/refunds/payment outbox, inventory, TAKATAK and every remaining SQL path to PostgreSQL; ensure all module DDL is versioned in `server-postgres-schema.cjs`.
+3. **P0 — End-to-end proof**: real PostgreSQL tests for checkout, customer/driver auth, Stripe webhook idempotency, refund/outbox delivery, inventory deductions, kitchen/dispatch and merchant handoff; verify transaction atomicity and concurrency.
+4. **P0 — Data safety**: rehearse non-destructive data migration, then verify persistent Coolify PostgreSQL backup and restore.
+5. **P0 — Production acceptance**: obtain authenticated Coolify and registrar/domain access; owner verifies historical exposed-secret rotation; restaurant/provider acceptance for payments, email/SMS, kitchen, drivers, inventory and TAKATAK.
+6. **P1 — Release**: after all above, review/merge PR #14, deploy exact reviewed SHA, verify DNS/TLS, revision/digest, durable writes and a real authorized order journey. Keep PR #12 fail-closed guard until PostgreSQL release gates pass.
+
+Current status: driver and customer runtime slices committed; exact-head CI not yet reported; Google Drive connector remains administrator-disabled. PR #14 stays draft/unmerged; NOT LIVE.
+
+---
+
 ## Current continuation — 2026-12-05 21:57 America/Toronto — Taktak
 
 1. **P0 — PostgreSQL production adapter/migration** ([issue #10](https://github.com/takatakca/deli-aden-online/issues/10)): convert all operational persistence paths from MySQL/SQLite to Coolify PostgreSQL; versioned migrations; concurrency/rollback/refund/outbox/session/OTP/inventory coverage; backup/restore and safe migration plan. No operational deployment until green.
