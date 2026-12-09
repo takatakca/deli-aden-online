@@ -1,5 +1,23 @@
 # DELIADEN.CA — Agent handoff
 
+## Checkpoint — 2026-12-09 — PostgreSQL drivers, customers, payments and outbox
+
+- Re-read `AGENTS.md`, `WORKLOG.md`, `docs/PROJECT_STATUS.md`, `docs/TASK_QUEUE.md` and this handoff before work. PR #14 remains open, draft, unmerged.
+- Latest code head: `f3aa04cb9c689b1fe4ef5afff5fe761d70adf2d2`.
+- PostgreSQL driver runtime: auth/PIN/OTP, secure OTP generation, atomic single-use consumption, hashed sessions, verification/revocation, assignment/shift/event queries.
+- PostgreSQL customer runtime: signup/login, session storage/revocation, profile/address/favorites/order-history/admin queries. Removed password-reset token value from console logs.
+- PostgreSQL payment/refund path: `server-payments.cjs` DB helpers and coupon CRUD, `server-payment-outbox.cjs` central schema and PG row locks, `server-refunds.cjs` PG row locks and central refund request migration. `server-transaction.cjs` now translates positional `?` parameters to PostgreSQL `$n`.
+- Central schema versions ordered: 100, 110, 111, 120, 130, 140, 150, 160. Real-PG tests cover driver, customer, outbox and coupon paths.
+- Exact-head CI is running on `f3aa04cb9c689b1fe4ef5afff5fe761d70adf2d2`: push PostgreSQL 48323147946, push general 48323147966, PR PostgreSQL 48323173077, PR general 48323172959. Recheck; do not claim green until all complete. Earlier CI failure at `163c4fe` was caused by a malformed migration array, since corrected.
+- Google Drive connector is `DISABLED_BY_ADMIN / NOT_AVAILABLE`; cannot read or update Drive. Administrator must restore connector. GitHub notes have been updated.
+- Remaining: inventory schema/runtime, TAKATAK queue schema/runtime, production bootstrap in `server.cjs` with `DATABASE_URL` and fail-closed PG selection, full E2E (checkout, Stripe webhook/idempotency, refunds, inventory, kitchen, driver dispatch, merchant relay), data migration rehearsal, persistent backup/restore.
+- Production remains blocked by authenticated Coolify/registrar access, owner verification of historical secret rotation, restaurant/provider acceptance. No production DB/credentials, DNS, provider, payment, customer message or deployment touched.
+- PR #14 remains draft/unmerged. No completion email until genuinely LIVE and all release gates pass.
+
+Signed — ChatGPT for Taktak
+
+---
+
 ## Checkpoint — 2026-12-09 — Driver and customer PostgreSQL runtime slice
 
 - Re-read `AGENTS.md`, `WORKLOG.md`, `docs/PROJECT_STATUS.md`, `docs/TASK_QUEUE.md` and this handoff before work. PR #14 is open, draft, unmerged.
