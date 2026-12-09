@@ -1,5 +1,24 @@
 # DELIADEN.CA — Project status
 
+## Current continuation — 2026-12-09 — Driver and customer PostgreSQL runtime slice
+
+Active candidate: PR #14, branch `codex/postgres-migration-20261207`, draft and unmerged. Latest code head before this documentation checkpoint: `5403f59cfd4a3956db2cbedd7ae60c89141564d4`.
+
+- Driver PostgreSQL runtime added in `server-drivers.cjs`: PostgreSQL pool query support and positional placeholder conversion; migrations applied centrally; OTP/PIN authentication; cryptographically generated OTP; atomic one-time OTP consumption; hashed 12-hour sessions; verification and logout/revocation; driver events and assignment lifecycle timestamps; shift-online state.
+- Customer PostgreSQL persistence added in `server-customers.cjs`: account signup/login, hashed/revocable sessions, profile, address and favorite CRUD, order history, admin directory queries. PostgreSQL schema is centrally versioned. Password-reset token is no longer printed to application logs.
+- Schema migrations are ordered v100 (core), v110 (driver tables/columns), v111 (unique driver session token hash), v120 (customer tables and `orders.customer_id`).
+- Added real PostgreSQL integration coverage for driver OTP/PIN login, OTP replay prevention, hashed sessions, auth middleware and logout; customer signup, hashed sessions, address/favorite persistence and logout.
+- Previous CI on code head `163c4fe371c21c94356dd51dfa0da56ad1ed0a88` failed because the migration array was malformed while adding v111/v120; general CI also reported the resulting schema parse error. The migration list was corrected and ordered on `6e3bcf76f60d4ab689192bb88c1235d9b8675afc`. A placeholder conversion typo in customer DAL was fixed on `5403f59cfd4a3956db2cbedd7ae60c89141564d4`.
+- Exact-head CI/status for `5403f59cfd4a3956db2cbedd7ae60c89141564d4` is not reported by GitHub at this checkpoint (no workflow runs/status checks returned). Do NOT claim these latest module changes are green or verified in CI until exact-head checks complete.
+- Google Drive connector remains `DISABLED_BY_ADMIN / NOT_AVAILABLE`; no Drive read/write is possible. Administrator must restore connector availability. GitHub notes are maintained; Drive notes are not updated.
+- Remaining code P0: wire `server.cjs` to PostgreSQL `DATABASE_URL` and fail closed unless PostgreSQL is selected; convert payments/refunds/payment outbox, inventory, TAKATAK and every remaining operational query; complete end-to-end flows, safe migration rehearsal and persistent backup/restore.
+- Owner-side production blockers: authenticated Coolify access; registrar/domain recovery; owner verification/rotation for historical exposed secrets; restaurant and payment/SMS/email/kitchen/driver/inventory/TAKATAK provider acceptance. No production DB, secret, DNS, Coolify, provider, payment, customer communication or deployment touched.
+- PR #14 remains draft/unmerged and must not be merged as complete. Project remains NOT LIVE / NOT complete. Do not send the completion email until all production gates are actually passed.
+
+Production remains blocked. Older checkpoints below are historical.
+
+---
+
 ## Current continuation — 2026-12-09 01:56 America/Toronto — PostgreSQL driver schema slice
 
 The current active candidate is PR #14, branch `codex/postgres-migration-20261207`, draft and unmerged. This checkpoint is a schema increment only, not a production-ready PostgreSQL runtime.
