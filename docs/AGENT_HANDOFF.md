@@ -1,5 +1,21 @@
 # DELIADEN.CA — Agent handoff
 
+## Checkpoint — 2026-12-09 — PostgreSQL modules and TAKATAK idempotency
+
+- Re-read `AGENTS.md`, `WORKLOG.md`, `docs/PROJECT_STATUS.md`, `docs/TASK_QUEUE.md` and this handoff. PR #14 remains open, draft, unmerged.
+- Latest code head: `4e906480becf3abd9cc537b4db1df6775ca90ec2`.
+- Driver, customer, payment/coupon, outbox/refund, inventory and TAKATAK modules have PostgreSQL code slices and central schema versions v100, v110, v111, v120, v130, v140, v150, v160, v170.
+- PostgreSQL integration on prior head `7bf26089532a676fd28b783a3cfbef2c3456c8fd` passed 11/11 tests. Added a 12th test for TAKATAK payment handoff idempotency; its first run exposed undefined `now()` in handoff timestamp. Fixed to `new Date().toISOString()` on latest code head `4e906480becf3abd9cc537b4db1df6775ca90ec2`. Current CI must verify this test.
+- Exact-head runs: push PostgreSQL 48324755778, push general CI 48324755804 running; PR event workflows not yet returned. Check all results before claiming success.
+- Google Drive connector remains `DISABLED_BY_ADMIN / NOT_AVAILABLE`; no Drive read/write route. Administrator must restore it. GitHub notes are current.
+- Remaining: production bootstrap in `server.cjs` using `DATABASE_URL`, ordered migrations before module initialization and fail-closed PostgreSQL-only production; full real-PG checkout/webhook/idempotency/refund/outbox/inventory/kitchen/dispatch/merchant E2E; safe data migration rehearsal and persistent backup/restore proof.
+- Production blockers: authenticated Coolify and registrar/domain access, owner verification of historical secret rotation, restaurant/provider acceptance. No production DB/credentials, DNS, provider, payments, customer communication or deployment touched.
+- PR #14 remains draft/unmerged; project NOT LIVE. Do not send completion email until all release gates pass.
+
+Signed — ChatGPT for Taktak
+
+---
+
 ## Checkpoint — 2026-12-09 — PostgreSQL operational modules and current CI
 
 - Re-read `AGENTS.md`, `WORKLOG.md`, `docs/PROJECT_STATUS.md`, `docs/TASK_QUEUE.md` and this handoff. PR #14 remains open, draft, unmerged.
