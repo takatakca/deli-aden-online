@@ -235,6 +235,10 @@ function createTakatak({ dbApi }) {
       );
       return rows;
     }
+    if (dbApi.kind === "postgres" && pool()) {
+      const result = await pool().query("SELECT * FROM integration_events WHERE provider=$1 AND status IN ('pending','retrying') AND attempts < $2 AND (next_retry_at IS NULL OR next_retry_at <= NOW()) ORDER BY id ASC LIMIT $3", [PROVIDER, MAX_ATTEMPTS, limit]);
+      return result.rows;
+    }
     if (dbApi.kind === "sqlite" && sqlite()) {
       return sqlite()
         .prepare(
@@ -252,6 +256,8 @@ function createTakatak({ dbApi }) {
     lastSuccessAt = new Date().toISOString();
     if (dbApi.kind === "mysql" && pool()) {
       await pool().query("UPDATE integration_events SET status='sent', sent_at=NOW(), last_error=NULL WHERE id=?", [id]);
+    } else if (dbApi.kind === "postgres" && pool()) {
+      await pool().query("UPDATE integration_events SET status='sent', sent_at=NOW(), last_error=NULL WHERE id=$1", [id]);
     } else if (sqlite()) {
       sqlite().prepare("UPDATE integration_events SET status='sent', sent_at=?, last_error=NULL WHERE id=?").run(nowSqlite(), id);
     }
@@ -268,6 +274,8 @@ function createTakatak({ dbApi }) {
       await pool().query("UPDATE integration_events SET attempts=?, status=?, last_error=?, next_retry_at=? WHERE id=?", [
         attempts, status, err, exhausted ? null : retryAt, row.id,
       ]);
+    } else if (dbApi.kind === "postgres" && pool()) {
+      await pool().query("UPDATE integration_events SET attempts=$1, status=$2, last_error=$3, next_retry_at=$4 WHERE id=$5", [attempts, status, err, exhausted ? null : retryAt, row.id]);
     } else if (sqlite()) {
       sqlite()
         .prepare("UPDATE integration_events SET attempts=?, status=?, last_error=?, next_retry_at=? WHERE id=?")
@@ -338,6 +346,11 @@ function createTakatak({ dbApi }) {
         for (const r of rows) applyCount(counts, r.status, Number(r.c));
         const [ls] = await pool().query("SELECT MAX(sent_at) s FROM integration_events WHERE provider=? AND status='sent'", [PROVIDER]);
         if (ls[0] && ls[0].s) lastSuccessAt = new Date(ls[0].s).toISOString();
+      } else if (dbApi.kind === "postgres" && pool()) {
+        const result = await pool().query("SELECT status, COUNT(*) c FROM integration_events WHERE provider=$1 GROUP BY status", [PROVIDER]);
+        for (const r of result.rows) applyCount(counts, r.status, Number(r.c));
+        const latest = await pool().query("SELECT MAX(sent_at) s FROM integration_events WHERE provider=$1 AND status='sent'", [PROVIDER]);
+        if (latest.rows[0]?.s) lastSuccessAt = new Date(latest.rows[0].s).toISOString();
       } else if (sqlite()) {
         for (const r of sqlite().prepare("SELECT status, COUNT(*) c FROM integration_events WHERE provider=? GROUP BY status").all(PROVIDER)) {
           applyCount(counts, r.status, Number(r.c));
@@ -379,6 +392,10 @@ function createTakatak({ dbApi }) {
         );
         return rows;
       }
+      if (dbApi.kind === "postgres" && pool()) {
+        const result = await pool().query("SELECT id, event_type, external_id, status, attempts, last_error, created_at, sent_at FROM integration_events WHERE provider=$1 ORDER BY id DESC LIMIT $2", [PROVIDER, lim]);
+        return result.rows;
+      }
       if (sqlite()) {
         return sqlite()
           .prepare(
@@ -405,6 +422,8 @@ function createTakatak({ dbApi }) {
       try {
         if (dbApi.kind === "mysql" && pool()) {
           await pool().query("UPDATE integration_events SET status='pending', attempts=0, next_retry_at=NOW() WHERE provider=? AND status='failed'", [PROVIDER]);
+        } else if (dbApi.kind === "postgres" && pool()) {
+          await pool().query("UPDATE integration_events SET status='pending', attempts=0, next_retry_at=NOW() WHERE provider=$1 AND status='failed'", [PROVIDER]);
         } else if (sqlite()) {
           sqlite().prepare("UPDATE integration_events SET status='pending', attempts=0, next_retry_at=? WHERE provider=? AND status='failed'").run(nowSqlite(), PROVIDER);
         }
