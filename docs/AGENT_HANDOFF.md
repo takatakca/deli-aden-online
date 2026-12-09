@@ -1,5 +1,25 @@
 # DELIADEN.CA — Agent handoff
 
+## Checkpoint — 2026-12-09 — PostgreSQL operational module expansion
+
+- Re-read `AGENTS.md`, `WORKLOG.md`, `docs/PROJECT_STATUS.md`, `docs/TASK_QUEUE.md` and this handoff. PR #14 remains open, draft, unmerged.
+- Latest code head: `3408e3a75a666080219be2cbf6f5aa6ef6c8882c`.
+- Driver: PostgreSQL auth/PIN/OTP, secure OTP generation and atomic single-use consumption, hashed sessions, verify/logout, driver events, assignments and shift.
+- Customer: PostgreSQL signup/login, hashed revocable sessions, profile, addresses, favorites, order history and admin queries. Reset token no longer logged.
+- Payments/refunds/outbox: PostgreSQL query helpers, transaction locks, coupon CRUD, central payments/refunds/coupons schema, refund request table and payment event delivery tables. `server-transaction.cjs` translates positional placeholders to native PostgreSQL parameters.
+- Inventory: PostgreSQL query DAL, identity RETURNING ids, timestamp and date expressions, central schema for suppliers/ingredients/transactions/recipes/purchase orders/items/waste and order deduction/restoration timestamps.
+- TAKATAK: PostgreSQL queue enqueue, transactional payment handoff (advisory lock and row lock), pending/retry reads, sent/failure updates, diagnostics, recent events and retry. Integration remains disabled in tests; no external calls.
+- Central schema versions ordered 100, 110, 111, 120, 130, 140, 150, 160, 170. Real-PG tests cover driver, customer, payment outbox, coupon, inventory and TAKATAK queue flows.
+- Exact-head CI on `3408e3a75a666080219be2cbf6f5aa6ef6c8882c`: push PostgreSQL 48323950426 and general CI 48323950064 running at checkpoint. Check PR-event workflows and final conclusions; do not claim green yet.
+- Google Drive connector is `DISABLED_BY_ADMIN / NOT_AVAILABLE`; no read/write route. Administrator must restore it. GitHub notes are current.
+- Remaining code: production bootstrap in `server.cjs` using `DATABASE_URL`, ordered migrations before module mounting and fail-closed PostgreSQL-only production; full real-PG E2E for checkout, webhooks/idempotency, refunds, inventory deductions, kitchen/dispatch and merchant handoff; safe data migration rehearsal and persistent backup/restore.
+- Production blockers: authenticated Coolify and registrar/domain access, owner-controlled historical secret rotation verification, restaurant/provider acceptance. No production DB/credentials, DNS, provider, payments, customer messages or deployment touched.
+- PR #14 remains draft/unmerged; project is NOT LIVE. Do not send completion email until all release gates pass.
+
+Signed — ChatGPT for Taktak
+
+---
+
 ## Checkpoint — 2026-12-09 — PostgreSQL drivers, customers, payments and outbox
 
 - Re-read `AGENTS.md`, `WORKLOG.md`, `docs/PROJECT_STATUS.md`, `docs/TASK_QUEUE.md` and this handoff before work. PR #14 remains open, draft, unmerged.
