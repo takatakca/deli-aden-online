@@ -2,6 +2,20 @@
 
 ## Current continuation — 2026-12-09 — PostgreSQL production parity
 
+1. **P0 — Verify current exact-head CI** for `f3aa04cb9c689b1fe4ef5afff5fe761d70adf2d2`: PostgreSQL and general CI for both push and PR events. Fix any failures before adding further code.
+2. **P0 — Inventory**: add central PostgreSQL schema migration for suppliers, ingredients, inventory transactions, recipes, purchase orders/items, waste logs and order deduction/restoration columns; port runtime DAL and add real-PG stock/recipe/receiving/waste tests.
+3. **P0 — TAKATAK integration**: migrate integration event and merchant handoff tables; port queue enqueue/claim/retry/diagnostics and worker; test without external provider calls.
+4. **P0 — Runtime bootstrap**: wire `server.cjs` to PostgreSQL `DATABASE_URL`; run ordered migrations before modules mount; fail closed in production unless PostgreSQL is selected.
+5. **P0 — E2E/data safety**: checkout, customer and driver sessions, Stripe webhook idempotency, refunds/outbox, inventory deductions, kitchen/dispatch, merchant handoff; safe migration rehearsal and persistent backup/restore proof.
+6. **P0 — Production acceptance**: restore authenticated Coolify and registrar/domain access; owner verifies historical exposed-secret rotation; restaurant/provider acceptance for payment, email/SMS, kitchen, driver, inventory and TAKATAK.
+7. **P1 — Release**: only after gates pass, review/merge PR #14, deploy exact reviewed SHA, verify DNS/TLS, revision/digest, durable persistence and an authorized real order. Keep PR #12 fail-closed guard until PostgreSQL production gates pass.
+
+Current status: driver/customer/payment/refund/outbox PostgreSQL slices committed; exact-head CI in progress. Google Drive remains administrator-disabled. PR #14 stays draft/unmerged; project NOT LIVE.
+
+---
+
+## Current continuation — 2026-12-09 — PostgreSQL production parity
+
 1. **P0 — Runtime bootstrap**: wire `server.cjs` to PostgreSQL pool using `DATABASE_URL`; refuse production startup without PostgreSQL; run ordered migrations before mounting modules. No production deployment until proven.
 2. **P0 — Remaining modules**: port payments/refunds/payment outbox, inventory, TAKATAK and every remaining SQL path to PostgreSQL; ensure all module DDL is versioned in `server-postgres-schema.cjs`.
 3. **P0 — End-to-end proof**: real PostgreSQL tests for checkout, customer/driver auth, Stripe webhook idempotency, refund/outbox delivery, inventory deductions, kitchen/dispatch and merchant handoff; verify transaction atomicity and concurrency.
