@@ -6,7 +6,7 @@ const run = (sql, params = []) => ({ kind: "run", sql, params });
 
 function postgresSql(sql) {
   let index = 0;
-  return sql.replace(/\\?/g, () => "$" + (++index));
+  return sql.replace(/\?/g, () => "$" + (++index));
 }
 
 // No await is permitted inside a SQLite transaction. Generators also keep every
