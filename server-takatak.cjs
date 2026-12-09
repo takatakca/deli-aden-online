@@ -200,14 +200,15 @@ function createTakatak({ dbApi }) {
     if (!EVENT_TYPES.includes(event_type)) throw new Error("Unsupported payment integration event");
     const payload = safePayload(event_type, data);
     payload.occurred_at = new Date(event.occurredAtMs).toISOString();
-    const db = createTransaction({ kind: dbApi.kind, mysqlPool: pool(), sqliteDb: sqlite() });
+    const db = createTransaction({ kind: dbApi.kind, mysqlPool: pool(), sqliteDb: sqlite(), postgresPool: dbApi.kind === "postgres" ? pool() : undefined });
     const id = await db(function* () {
+      if (dbApi.kind === "postgres") yield run("SELECT pg_advisory_xact_lock(hashtext(?))", [event.key]);
       const previous = yield get("SELECT integration_event_id FROM payment_merchant_handoffs WHERE event_key=?" +
-        (dbApi.kind === "mysql" ? " FOR UPDATE" : ""), [event.key]);
+        (dbApi.kind === "mysql" || dbApi.kind === "postgres" ? " FOR UPDATE" : ""), [event.key]);
       if (previous) return previous.integration_event_id;
       const result = yield run("INSERT INTO integration_events " +
         "(provider,event_type,external_id,payload_json,status,next_retry_at) VALUES (?,?,?,?,?,?)" + (dbApi.kind === "postgres" ? " RETURNING id" : ""),
-        [PROVIDER, event_type, String(external_id || "").slice(0, 80), JSON.stringify(payload), "pending", nowSqlite()]);
+        [PROVIDER, event_type, String(external_id || "").slice(0, 80), JSON.stringify(payload), "pending", dbApi.kind === "postgres" ? new Date(now()).toISOString() : nowSqlite()]);
       const eventId = result.insertId || result.rows?.[0]?.id || Number(result.lastInsertRowid);
       yield run("INSERT INTO payment_merchant_handoffs (event_key,integration_event_id) VALUES (?,?)", [event.key, eventId]);
       return eventId;
