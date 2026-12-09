@@ -1,5 +1,21 @@
 # DELIADEN.CA — Agent handoff
 
+## Checkpoint — 2026-12-09 09:37 EST — PostgreSQL module CI
+
+- Current PR #14 head: 15a08d5ebd6dcbe8a8b0bfa26f3e4d30ce3a6847; draft, open, unmerged.
+- At the earlier module code head 4e906480, PostgreSQL integration passed 12/12 and general CI was pending. Current head run verification: PostgreSQL integration 48325170677 SUCCESS; general Deli Aden CI 48325164420 SUCCESS (Frozen build, security tests and native preview job).
+- Module files currently contain PostgreSQL branches: server-customers.cjs, server-payments.cjs, server-refunds.cjs, server-sms.cjs, server-drivers.cjs, server-inventory.cjs, server-takatak.cjs. Central schema includes versions 100, 110, 111, 120, 130, 140, 150, 160, 170. Existing PG CI includes 12 integration scenarios as documented in the earlier checkpoint.
+- CRITICAL remaining blocker: server.cjs SHA 3ecd4009 is unchanged and still selects MySQL when DB_HOST exists or better-sqlite3 otherwise. It does not create/use PostgreSQL pool, run central migrations or pass kind/postgres + pool to modules. Therefore app runtime is NOT PostgreSQL-backed, no production-readiness claim.
+- Need integrate server-postgres.cjs + migration set into server.cjs startup, implement PostgreSQL dbApi methods with proper $n/RETURNING and atomic order checkout/consent/history semantics; ensure module initializers all receive postgresPool and dbApi. Run complete PG real-service route tests, checkout/webhook/refund/outbox/inventory/kitchen/dispatch/merchant workflows. Add backup/restore and non-destructive data migration rehearsal. Rerun CI on exact final PR head.
+- Google Drive journal is at https://docs.google.com/document/d/1-2zDCuJSU22dGNhmpsg9StpQt8Rggf0z7DP0xqtSNcU/edit. Drive connector was accessible in this session; read its existing status. Latest update to be appended.
+- No PR merge, Coolify deploy, domain/DNS or Stripe key action. No real customer/provider send, purchase or production database migration.
+- PR #14 remains draft/unmerged; completion email must not be sent until runtime and all release gates verified.
+
+Signed — Taktak
+
+---
+
+
 ## Checkpoint — 2026-12-09 — PostgreSQL module conversion and test results
 
 - Re-read `AGENTS.md`, `WORKLOG.md`, `docs/PROJECT_STATUS.md`, `docs/TASK_QUEUE.md` and this handoff. PR #14 remains open, draft, unmerged.
