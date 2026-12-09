@@ -1,5 +1,21 @@
 # DELIADEN.CA — Project status
 
+## Current continuation — 2026-12-09 01:56 America/Toronto — PostgreSQL driver schema slice
+
+The current active candidate is PR #14, branch `codex/postgres-migration-20261207`, draft and unmerged. This checkpoint is a schema increment only, not a production-ready PostgreSQL runtime.
+
+- Previous exact head `a932de744a4af6c22b475854e3c470a139af9ced` passed both PostgreSQL integration and general CI for push and pull-request events (48168520156, 48168520152, 48168526562, 48168526410).
+- Added ordered PostgreSQL migration version 110 for driver users, sessions, events, assignment lifecycle columns and driver shift status. Real PostgreSQL CI assertions cover the new tables/columns and rerunning migrations.
+- Driver module runtime (`server-drivers.cjs`) remains MySQL/SQLite-only; its SQL has not been ported. Other operational modules and `server.cjs` production wiring remain incomplete.
+- Exact new code head before documentation commits: `d5ac5fe9b2d0b8b133e82ddd8667e02e0cdc90f0`. CI on that SHA was still running at checkpoint: push general 48247884717, push PostgreSQL 48247884730, PR general 48247887369, PR PostgreSQL 48247887359. Documentation commits will trigger a newer exact-head CI and must be checked separately.
+- Google Drive connector is confirmed `DISABLED_BY_ADMIN / NOT_AVAILABLE`; no Drive read/write performed. GitHub handoff and work log document this blocker. Exact requirement: administrator must restore Google Drive connector access.
+- No production DB, credentials, Coolify, DNS, registrar, provider, or customer operation touched. No purchase, payment, outbound message or deployment.
+- Still NOT LIVE / NOT complete. Continue PostgreSQL module/runtime conversion, full real-PG end-to-end coverage, safe data migration and backup/restore. Then resolve owner-only Coolify/domain/security/provider/restaurant acceptance gates. Do not merge PR #14 as complete or send the completion email before verified production acceptance.
+
+Production remains blocked. The previous checkpoint below and all older notes remain historical.
+
+---
+
 ## Current continuation — 2026-12-05 21:57 America/Toronto — Taktak
 
 Main is `ae0e47e9bdb2238161d9302b18b297e540d467dc` after PR #9. Exact CI [47589247456](https://github.com/takatakca/deli-aden-online/actions/runs/47589247456) passed 61/61 with no skips, MySQL 8.4, build/TypeScript/lint and native preview checks. The exact release archive is [artifact 15961188974](https://github.com/takatakca/deli-aden-online/actions/runs/47589247456/artifacts/15961188974). This is source/CI evidence, not a live deployment.
