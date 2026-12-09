@@ -1,3 +1,4 @@
+- 2026-12-09 | ChatGPT — Taktak | codex/postgres-migration-20261207 → PR #14 | active | Port driver auth/OTP/session and delivery queries to native PostgreSQL; add real-PG route/service tests | Run exact-head CI, resolve failures, then continue next operational module
 - 2026-12-09 | ChatGPT — Taktak | codex/postgres-migration-20261207 → PR #14 | schema slice committed; exact-head CI pending | Added PostgreSQL migration v110 for driver users/sessions/events and driver lifecycle columns; added real-PG schema assertions; refreshed project status and handoff | Verify exact-head CI, then port driver runtime SQL and exercise sessions/OTP against PostgreSQL
 # Work log
 
