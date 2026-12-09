@@ -24,6 +24,7 @@ let OUTBOX = null;
 
 // ---------- Schema ----------
 async function initSchema({ kind, mysqlPool, sqliteDb }) {
+  if (kind === "postgres") return; // payment/refund/coupon DDL is in the central migration set
   if (kind === "mysql") {
     const conn = await mysqlPool.getConnection();
     try {
@@ -119,18 +120,26 @@ async function initSchema({ kind, mysqlPool, sqliteDb }) {
 }
 
 // ---------- DB helpers (kind-agnostic via raw queries on DEPS) ----------
+function pgSql(sql) { let i = 0; return sql.replace(/\?/g, () => "$" + (++i)); }
 async function dbGet(sql, params = []) {
-  const { kind, mysqlPool, sqliteDb } = DEPS;
+  const { kind, mysqlPool, sqliteDb, postgresPool } = DEPS;
+  if (kind === "postgres") { const r = await postgresPool.query(pgSql(sql), params); return r.rows[0] || null; }
   if (kind === "mysql") { const [r] = await mysqlPool.query(sql, params); return r[0] || null; }
   return sqliteDb.prepare(sql).get(...params) || null;
 }
 async function dbAll(sql, params = []) {
-  const { kind, mysqlPool, sqliteDb } = DEPS;
+  const { kind, mysqlPool, sqliteDb, postgresPool } = DEPS;
+  if (kind === "postgres") { const r = await postgresPool.query(pgSql(sql), params); return r.rows; }
   if (kind === "mysql") { const [r] = await mysqlPool.query(sql, params); return r; }
   return sqliteDb.prepare(sql).all(...params);
 }
 async function dbRun(sql, params = []) {
-  const { kind, mysqlPool, sqliteDb } = DEPS;
+  const { kind, mysqlPool, sqliteDb, postgresPool } = DEPS;
+  if (kind === "postgres") {
+    const statement = /^\s*INSERT\b/i.test(sql) ? pgSql(sql) + " RETURNING id" : pgSql(sql);
+    const r = await postgresPool.query(statement, params);
+    return { lastID: r.rows[0]?.id ?? null, changes: r.rowCount };
+  }
   if (kind === "mysql") { const [r] = await mysqlPool.query(sql, params); return { lastID: r.insertId, changes: r.affectedRows }; }
   const r = sqliteDb.prepare(sql).run(...params);
   return { lastID: r.lastInsertRowid, changes: r.changes };
@@ -233,7 +242,7 @@ async function handleStripeEvent(event) {
     if (!rawId) return; // Other products may share the Stripe account.
     if (!/^[1-9][0-9]*$/.test(rawId)) throw new Error("Invalid payment order binding");
     const db = createTransaction(DEPS);
-    const lock = DEPS.kind === "mysql" ? " FOR UPDATE" : "";
+    const lock = DEPS.kind === "mysql" || DEPS.kind === "postgres" ? " FOR UPDATE" : "";
     await db(function* () {
       const bound = yield get("SELECT p.*, o.total AS order_total, o.stripe_payment_intent_id AS order_intent, " +
         "o.payment_status AS order_payment_status FROM payments p JOIN orders o ON o.id=p.order_id " +
