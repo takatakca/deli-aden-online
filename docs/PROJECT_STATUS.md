@@ -2,6 +2,28 @@
 
 ## Current continuation — 2026-12-09 — PostgreSQL module migration
 
+Active candidate: PR #14, branch `codex/postgres-migration-20261207`, draft and unmerged. Latest code head: `4e906480becf3abd9cc537b4db1df6775ca90ec2`.
+
+- PostgreSQL runtime slices are committed for drivers, customers, payments/coupons, payment outbox/refunds, inventory and TAKATAK queue/merchant handoff. The transaction helper translates positional placeholders for PostgreSQL.
+- Driver flow: secure OTP, atomic one-time consumption, PIN/OTP login, hashed 12-hour sessions, validation/logout, events, assignments and shift state.
+- Customer flow: signup/login, hashed revocable sessions, profile, addresses, favorites, order history and admin queries. Password-reset tokens are not logged.
+- Payments/refunds/outbox: PostgreSQL data access and row locks, coupon CRUD, durable payment-event delivery states, central refund requests and migration-owned DDL.
+- Inventory: suppliers, ingredients, stock transactions, recipes, purchasing, waste, stock adjustments and order inventory timestamps.
+- TAKATAK: PostgreSQL queue enqueue, payment merchant handoff with advisory locking/idempotency, pending/retry, delivery status, diagnostics and retry. Tests use disabled integration or a non-routable example URL and do not contact the provider.
+- Central ordered schema versions: v100 core, v110 driver, v111 unique driver session token hash, v120 customer, v130 merchant handoff, v140 payment outbox, v150 refund requests, v160 payments/refunds/coupons, v170 inventory.
+- Prior code head `7bf26089532a676fd28b783a3cfbef2c3456c8fd` passed PostgreSQL integration 11/11. The additional TAKATAK payment handoff idempotency test on head `0b71b3393b289ae7a0631efc0e050ae97e0bf481` found an undefined `now()` helper; corrected to `new Date()` on latest head `4e906480becf3abd9cc537b4db1df6775ca90ec2`.
+- Exact-head CI on `4e906480becf3abd9cc537b4db1df6775ca90ec2`: push PostgreSQL 48324755778 and push general CI 48324755804 are running; corresponding PR-event runs are pending. Do not claim latest head green until all checks finish.
+- Google Drive connector remains `DISABLED_BY_ADMIN / NOT_AVAILABLE`; no Drive read/write is possible. Administrator must restore access. GitHub project notes are updated; Drive notes remain unchanged.
+- Remaining P0: wire `server.cjs` to PostgreSQL `DATABASE_URL`, run ordered migrations before mounting modules and fail closed in production; complete full checkout/webhook/refund/kitchen/dispatch E2E; rehearse safe data migration; prove persistent backup/restore.
+- Owner-side blockers: authenticated Coolify access, registrar/domain recovery, historical exposed-secret rotation verification, restaurant/provider acceptance. No production database, credentials, DNS, Coolify, provider, payment, customer message or deployment touched.
+- PR #14 remains draft/unmerged. Project NOT LIVE / NOT complete. Do not send completion email before all production gates pass.
+
+Production remains blocked. Older checkpoints below are historical.
+
+---
+
+## Current continuation — 2026-12-09 — PostgreSQL module migration
+
 Active candidate: PR #14, branch `codex/postgres-migration-20261207`, draft and unmerged. Latest code head: `0b71b3393b289ae7a0631efc0e050ae97e0bf481`.
 
 - PostgreSQL runtime slices are committed for drivers, customers, payments/coupons, payment outbox/refunds, inventory, and TAKATAK queue/merchant handoff. The transaction helper translates positional placeholders for PostgreSQL.
