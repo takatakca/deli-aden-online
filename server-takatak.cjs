@@ -112,13 +112,15 @@ function safePayload(event_type, data) {
 }
 
 function createTakatak({ dbApi }) {
-  const pool = () => (dbApi.kind === "mysql" ? dbApi._pool : null);
+  const pool = () => (dbApi.kind === "mysql" || dbApi.kind === "postgres" ? dbApi._pool : null);
   const sqlite = () => (dbApi.kind === "sqlite" ? dbApi._db : null);
   let lastSuccessAt = null;
   let workerTimer = null;
 
   async function init() {
-    if (dbApi.kind === "mysql" && pool()) {
+    if (dbApi.kind === "postgres") {
+      // Central versioned migrations create integration_events and payment_merchant_handoffs.
+    } else if (dbApi.kind === "mysql" && pool()) {
       await pool().query(`CREATE TABLE IF NOT EXISTS integration_events (
         id INT AUTO_INCREMENT PRIMARY KEY,
         provider VARCHAR(40) NOT NULL,
@@ -150,12 +152,14 @@ function createTakatak({ dbApi }) {
       )`);
       sqlite().exec("CREATE INDEX IF NOT EXISTS idx_int_status ON integration_events(provider, status)");
     }
-    const db = createTransaction({ kind: dbApi.kind, mysqlPool: pool(), sqliteDb: sqlite() });
-    await db(function* () {
-      yield run("CREATE TABLE IF NOT EXISTS payment_merchant_handoffs (" +
-        "event_key VARCHAR(64) PRIMARY KEY, integration_event_id BIGINT NOT NULL)" +
-        (dbApi.kind === "mysql" ? " ENGINE=InnoDB DEFAULT CHARSET=utf8mb4" : ""));
-    });
+    if (dbApi.kind !== "postgres") {
+      const db = createTransaction({ kind: dbApi.kind, mysqlPool: pool(), sqliteDb: sqlite(), postgresPool: dbApi.kind === "postgres" ? pool() : undefined });
+      await db(function* () {
+        yield run("CREATE TABLE IF NOT EXISTS payment_merchant_handoffs (" +
+          "event_key VARCHAR(64) PRIMARY KEY, integration_event_id BIGINT NOT NULL)" +
+          (dbApi.kind === "mysql" ? " ENGINE=InnoDB DEFAULT CHARSET=utf8mb4" : ""));
+      });
+    }
     startWorker();
   }
 
