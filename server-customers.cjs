@@ -37,11 +37,14 @@ function hashToken(t) { return crypto.createHash("sha256").update(String(t)).dig
  * @param {object} ctx { mysqlPool, sqliteDb, kind: 'mysql'|'sqlite', rateLimit }
  */
 async function mountCustomers(app, ctx) {
-  const { kind, mysqlPool, sqliteDb, rateLimit } = ctx;
+  const { kind, mysqlPool, sqliteDb, postgresPool, rateLimit } = ctx;
   const isMysql = kind === "mysql";
+  const isPostgres = kind === "postgres";
 
   // ---- Schema ----
-  if (isMysql) {
+  if (isPostgres) {
+    // PostgreSQL DDL is versioned in server-postgres-schema.cjs before this module mounts.
+  } else if (isMysql) {
     const conn = await mysqlPool.getConnection();
     try {
       await conn.query(`CREATE TABLE IF NOT EXISTS customers (
@@ -141,14 +144,17 @@ async function mountCustomers(app, ctx) {
   }
 
   // ---- DAL ----
-  const q = (sql, params = []) => isMysql
-    ? mysqlPool.query(sql, params).then(([r]) => r)
-    : Promise.resolve(sqliteDb.prepare(sql).all(...params));
-  const exec = (sql, params = []) => isMysql
-    ? mysqlPool.query(sql, params).then(([r]) => r)
-    : Promise.resolve(sqliteDb.prepare(sql).run(...params));
+  const pgSql = (sql) => { let i = 0; return sql.replace(/\\?/g, () => "$" + (++i)); };
+  const q = (sql, params = []) => isPostgres
+    ? postgresPool.query(pgSql(sql), params).then((r) => r.rows)
+    : isMysql ? mysqlPool.query(sql, params).then(([r]) => r)
+      : Promise.resolve(sqliteDb.prepare(sql).all(...params));
+  const exec = (sql, params = []) => isPostgres
+    ? postgresPool.query(/^\\s*INSERT\\b/i.test(sql) ? pgSql(sql) + " RETURNING id" : pgSql(sql), params)
+    : isMysql ? mysqlPool.query(sql, params).then(([r]) => r)
+      : Promise.resolve(sqliteDb.prepare(sql).run(...params));
   const one = (sql, params = []) => q(sql, params).then((r) => (Array.isArray(r) ? r[0] : r) || null);
-  const insertedId = (r) => (r && (r.insertId ?? r.lastInsertRowid)) || null;
+  const insertedId = (r) => (r && (r.rows?.[0]?.id ?? r.insertId ?? r.lastInsertRowid)) || null;
 
   async function findCustomerByEmail(email) {
     return one("SELECT * FROM customers WHERE email = ?", [email]);
@@ -310,7 +316,7 @@ async function mountCustomers(app, ctx) {
         const expires = new Date(Date.now() + 60 * 60 * 1000);
         const expStr = isMysql ? expires.toISOString().slice(0,19).replace("T"," ") : expires.toISOString();
         await exec("UPDATE customers SET reset_token = ?, reset_expires_at = ? WHERE id = ?", [token, expStr, cust.id]);
-        console.log(`[customers] password reset token for ${email}: ${token}`);
+        console.log(`[customers] password reset requested for ${email}`);
         // TODO: send email — wired into existing nodemailer in future turn
       }
       res.json({ ok: true });
