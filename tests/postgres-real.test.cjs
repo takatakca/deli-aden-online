@@ -451,7 +451,7 @@ test("PostgreSQL TAKATAK queue persists skipped events without external delivery
     const takatak = createTakatak({ dbApi: { kind: "postgres", _pool: pool } });
     await takatak.init();
     const routes = new Map();
-    const app = { get(path, ...handlers) { routes.set(path, handlers); } };
+    const app = { get(path, ...handlers) { routes.set("GET " + path, handlers); }, post(path, ...handlers) { routes.set("POST " + path, handlers); } };
     takatak.mount(app, { requireAdmin(_req, _res, next) { next(); } });
     await takatak.enqueue("merchant.order.created", {
       order: { id: 987654, order_number: externalId, status: "new", total: 12.5 },
@@ -460,7 +460,7 @@ test("PostgreSQL TAKATAK queue persists skipped events without external delivery
     assert.equal(diagnostics.enabled, false);
     assert.equal(diagnostics.skipped_events, 1);
     const res = { json(body) { this.body = body; } };
-    await routes.get("/api/admin/integrations/takatak").at(-1)({}, res);
+    await routes.get("GET /api/admin/integrations/takatak").at(-1)({}, res);
     assert.ok(res.body.recent.some(row => row.external_id === externalId && row.status === "skipped"));
     takatak.stop();
   } finally {
