@@ -360,3 +360,77 @@ test("PostgreSQL payments module mounts and persists coupon administration", { s
     await pool.end();
   }
 });
+
+
+test("PostgreSQL inventory module creates ingredients and records stock adjustments", { skip: !process.env.DELI_PG_TEST_HOST }, async () => {
+  const pool = createPostgresPool({
+    PGHOST: process.env.DELI_PG_TEST_HOST,
+    PGPORT: process.env.DELI_PG_TEST_PORT,
+    PGDATABASE: process.env.DELI_PG_TEST_DATABASE,
+  });
+  let ingredientId;
+  try {
+    await migratePostgres(pool, require("../server-postgres-schema.cjs"));
+    const routes = new Map();
+    const app = {
+      post(path, ...handlers) { routes.set("POST " + path, handlers); },
+      get(path, ...handlers) { routes.set("GET " + path, handlers); },
+      patch(path, ...handlers) { routes.set("PATCH " + path, handlers); },
+      delete(path, ...handlers) { routes.set("DELETE " + path, handlers); },
+    };
+    const { createInventory } = require("../server-inventory.cjs");
+    const inventory = createInventory({
+      dbApi: { kind: "postgres", _pool: pool },
+      realtime: { emitAdmin() {} },
+    });
+    await inventory.init();
+    inventory.mount(app, { requireAdmin(_req, _res, next) { next(); } });
+    function response() {
+      return {
+        statusCode: 200,
+        status(code) { this.statusCode = code; return this; },
+        json(body) { this.body = body; return this; },
+      };
+    }
+    const created = response();
+    await routes.get("POST /api/admin/inventory/ingredients").at(-1)(
+      { body: { name: "PG Test Ingredient", unit: "kg", current_stock: 10, minimum_stock: 2, average_unit_cost: 1.5 } },
+      created
+    );
+    assert.equal(created.statusCode, 200);
+    ingredientId = created.body.id;
+    assert.ok(ingredientId);
+
+    const adjustment = response();
+    await routes.get("POST /api/admin/inventory/ingredients/:id/adjust").at(-1)(
+      { params: { id: String(ingredientId) }, body: { quantity: 3, transaction_type: "manual_remove", note: "CI adjustment" } },
+      adjustment
+    );
+    assert.equal(adjustment.statusCode, 200);
+    assert.equal(Number(adjustment.body.current_stock), 7);
+    const stored = await pool.query("SELECT current_stock FROM ingredients WHERE id=$1", [ingredientId]);
+    assert.equal(Number(stored.rows[0].current_stock), 7);
+    const transactions = await pool.query("SELECT transaction_type, quantity FROM inventory_transactions WHERE ingredient_id=$1", [ingredientId]);
+    assert.equal(transactions.rows.length, 1);
+    assert.equal(transactions.rows[0].transaction_type, "manual_remove");
+    assert.equal(Number(transactions.rows[0].quantity), -3);
+
+    const low = await inventory.lowStock();
+    assert.ok(!low.some(row => row.id === ingredientId));
+    const depleted = response();
+    await routes.get("POST /api/admin/inventory/ingredients/:id/adjust").at(-1)(
+      { params: { id: String(ingredientId) }, body: { quantity: 6, transaction_type: "manual_remove" } },
+      depleted
+    );
+    assert.equal(Number(depleted.body.current_stock), 1);
+    assert.ok((await inventory.lowStock()).some(row => row.id === ingredientId));
+    const metrics = await inventory.metrics();
+    assert.ok(Number(metrics.ingredient_count) >= 1);
+  } finally {
+    if (ingredientId) {
+      await pool.query("DELETE FROM inventory_transactions WHERE ingredient_id=$1", [ingredientId]);
+      await pool.query("DELETE FROM ingredients WHERE id=$1", [ingredientId]);
+    }
+    await pool.end();
+  }
+});
