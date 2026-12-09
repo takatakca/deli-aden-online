@@ -298,3 +298,65 @@ test("PostgreSQL payment outbox persists and acknowledges all channel deliveries
     await pool.end();
   }
 });
+
+
+test("PostgreSQL payments module mounts and persists coupon administration", { skip: !process.env.DELI_PG_TEST_HOST }, async () => {
+  const pool = createPostgresPool({
+    PGHOST: process.env.DELI_PG_TEST_HOST,
+    PGPORT: process.env.DELI_PG_TEST_PORT,
+    PGDATABASE: process.env.DELI_PG_TEST_DATABASE,
+  });
+  let couponId;
+  try {
+    await migratePostgres(pool, require("../server-postgres-schema.cjs"));
+    const routes = new Map();
+    const app = {
+      post(path, ...handlers) { routes.set("POST " + path, handlers); },
+      get(path, ...handlers) { routes.set("GET " + path, handlers); },
+      patch(path, ...handlers) { routes.set("PATCH " + path, handlers); },
+      delete(path, ...handlers) { routes.set("DELETE " + path, handlers); },
+    };
+    const { mountPayments } = require("../server-payments.cjs");
+    await mountPayments(app, {
+      kind: "postgres",
+      postgresPool: pool,
+      rateLimit: () => (_req, _res, next) => next(),
+      requireAdmin(_req, _res, next) { next(); },
+      paymentEventHandlers: {},
+      outboxWorker: false,
+      emitAdmin() {},
+    });
+    function response() {
+      return {
+        statusCode: 200,
+        status(code) { this.statusCode = code; return this; },
+        json(body) { this.body = body; return this; },
+      };
+    }
+    const code = "PGCI" + String(Date.now()).slice(-6);
+    const created = response();
+    await routes.get("POST /api/admin/coupons").at(-1)(
+      { body: { code, kind: "percent", value: 15, min_subtotal: 20, max_uses: 5 } },
+      created
+    );
+    assert.equal(created.statusCode, 200);
+    assert.ok(created.body.id);
+    couponId = created.body.id;
+    const saved = await pool.query("SELECT code, value, min_subtotal, max_uses FROM coupons WHERE id=$1", [couponId]);
+    assert.equal(saved.rows[0].code, code);
+    assert.equal(Number(saved.rows[0].value), 15);
+    assert.equal(Number(saved.rows[0].min_subtotal), 20);
+    assert.equal(saved.rows[0].max_uses, 5);
+
+    const list = response();
+    await routes.get("GET /api/admin/coupons").at(-1)({}, list);
+    assert.ok(list.body.coupons.some(row => row.id === couponId));
+    const removed = response();
+    await routes.get("DELETE /api/admin/coupons/:id").at(-1)({ params: { id: String(couponId) } }, removed);
+    assert.equal(removed.body.ok, true);
+    couponId = null;
+  } finally {
+    if (couponId) await pool.query("DELETE FROM coupons WHERE id=$1", [couponId]);
+    await pool.end();
+  }
+});
