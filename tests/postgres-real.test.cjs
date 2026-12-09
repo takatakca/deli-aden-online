@@ -60,3 +60,98 @@ test("PostgreSQL SMS log persistence without external send", { skip: !process.en
     assert.equal((await sms.getLog(row.id)).error, "invalid_phone");
   } finally { await pool.end(); }
 });
+
+
+test("PostgreSQL driver OTP, PIN login, one-time OTP and hashed sessions", { skip: !process.env.DELI_PG_TEST_HOST }, async () => {
+  const pool = createPostgresPool({
+    PGHOST: process.env.DELI_PG_TEST_HOST,
+    PGPORT: process.env.DELI_PG_TEST_PORT,
+    PGDATABASE: process.env.DELI_PG_TEST_DATABASE,
+  });
+  let driverId;
+  try {
+    await migratePostgres(pool, require("../server-postgres-schema.cjs"));
+    const phone = "+1555" + String(Date.now()).slice(-7);
+    const inserted = await pool.query(
+      "INSERT INTO drivers (name, phone, active) VALUES ($1,$2,1) RETURNING id",
+      ["Postgres Driver Test", phone]
+    );
+    driverId = inserted.rows[0].id;
+
+    const routes = new Map();
+    const app = {
+      post(path, ...handlers) { routes.set("POST " + path, handlers); },
+      get(path, ...handlers) { routes.set("GET " + path, handlers); },
+    };
+    let otpBody = "";
+    const sms = {
+      normalizePhone(value) { return String(value || "").replace(/[^0-9+]/g, "") || null; },
+      config() { return { enabled: true, configured: true }; },
+      send(message) { otpBody = message.body; return Promise.resolve({ ok: true }); },
+      notifyCustomer() {},
+    };
+    const realtime = { emitOrder() {}, emitAdmin() {} };
+    const { createDrivers } = require("../server-drivers.cjs");
+    const drivers = createDrivers({ dbApi: { kind: "postgres", _pool: pool }, sms, realtime });
+    await drivers.init();
+    drivers.mount(app, { requireAdmin(_req, _res, next) { next(); } });
+
+    function response() {
+      return {
+        statusCode: 200,
+        status(code) { this.statusCode = code; return this; },
+        json(body) { this.body = body; return this; },
+      };
+    }
+    const otpRequest = response();
+    await routes.get("POST /api/driver/request-otp").at(-1)({ body: { phone } }, otpRequest);
+    assert.equal(otpRequest.statusCode, 200);
+    assert.equal(otpRequest.body.ok, true);
+    const match = otpBody.match(/Code livreur: (\d{6})/);
+    assert.ok(match, "SMS stub received a six-digit OTP");
+    const otp = match[1];
+
+    const otpLogin = response();
+    await routes.get("POST /api/driver/login").at(-1)({ body: { phone, code: otp } }, otpLogin);
+    assert.equal(otpLogin.statusCode, 200);
+    assert.equal(otpLogin.body.ok, true);
+    const token = otpLogin.body.token;
+    assert.ok(token && token.length >= 40);
+    const session = await pool.query("SELECT token_hash, expires_at FROM driver_sessions WHERE driver_id=$1 ORDER BY id DESC LIMIT 1", [driverId]);
+    assert.equal(session.rows.length, 1);
+    assert.notEqual(session.rows[0].token_hash, token, "only a token hash is persisted");
+    assert.ok(new Date(session.rows[0].expires_at).getTime() > Date.now());
+
+    const verified = await drivers.verifySessionToken(token);
+    assert.equal(verified.driver.id, driverId);
+    const authReq = { header(name) { return name === "authorization" ? "Bearer " + token : ""; }, query: {} };
+    const authRes = response();
+    let nextCalled = false;
+    await new Promise((resolve, reject) => {
+      routes.get("GET /api/driver/me")[0](authReq, authRes, () => { nextCalled = true; resolve(); });
+      setTimeout(() => reject(new Error("driver auth middleware timed out")), 1000);
+    });
+    assert.equal(nextCalled, true);
+    assert.equal(authReq.driver.id, driverId);
+
+    const replay = response();
+    await routes.get("POST /api/driver/login").at(-1)({ body: { phone, code: otp } }, replay);
+    assert.equal(replay.statusCode, 401, "OTP cannot be reused");
+
+    const pinSet = response();
+    await routes.get("POST /api/admin/drivers/:id/pin").at(-1)({ params: { id: String(driverId) }, body: { pin: "4567" } }, pinSet);
+    assert.equal(pinSet.statusCode, 200);
+    const pinLogin = response();
+    await routes.get("POST /api/driver/login").at(-1)({ body: { phone, code: "4567" } }, pinLogin);
+    assert.equal(pinLogin.statusCode, 200);
+    assert.equal(pinLogin.body.ok, true);
+  } finally {
+    if (driverId) {
+      await pool.query("DELETE FROM driver_sessions WHERE driver_id=$1", [driverId]);
+      await pool.query("DELETE FROM driver_events WHERE driver_id=$1", [driverId]);
+      await pool.query("DELETE FROM driver_users WHERE driver_id=$1", [driverId]);
+      await pool.query("DELETE FROM drivers WHERE id=$1", [driverId]);
+    }
+    await pool.end();
+  }
+});
