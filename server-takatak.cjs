@@ -208,7 +208,7 @@ function createTakatak({ dbApi }) {
       if (previous) return previous.integration_event_id;
       const result = yield run("INSERT INTO integration_events " +
         "(provider,event_type,external_id,payload_json,status,next_retry_at) VALUES (?,?,?,?,?,?)" + (dbApi.kind === "postgres" ? " RETURNING id" : ""),
-        [PROVIDER, event_type, String(external_id || "").slice(0, 80), JSON.stringify(payload), "pending", dbApi.kind === "postgres" ? new Date(now()).toISOString() : nowSqlite()]);
+        [PROVIDER, event_type, String(external_id || "").slice(0, 80), JSON.stringify(payload), "pending", dbApi.kind === "postgres" ? new Date().toISOString() : nowSqlite()]);
       const eventId = result.insertId || result.rows?.[0]?.id || Number(result.lastInsertRowid);
       yield run("INSERT INTO payment_merchant_handoffs (event_key,integration_event_id) VALUES (?,?)", [event.key, eventId]);
       return eventId;
