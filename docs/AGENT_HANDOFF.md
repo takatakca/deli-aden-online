@@ -1,5 +1,22 @@
 # DELIADEN.CA — Agent handoff
 
+## Checkpoint — 2026-12-09 01:56 EST — PostgreSQL driver schema slice
+
+- Re-read `AGENTS.md`, top of `WORKLOG.md`, `docs/PROJECT_STATUS.md`, `docs/TASK_QUEUE.md`, and this handoff before continuing. Active PR #14 remains draft/unmerged; exact head after this slice: `d5ac5fe9b2d0b8b133e82ddd8667e02e0cdc90f0`.
+- Exact previous head `a932de744a4af6c22b475854e3c470a139af9ced`: PostgreSQL integration and general Deli Aden CI both SUCCESS on push and PR events (runs 48168520156, 48168520152, 48168526562, 48168526410).
+- New code slice adds ordered PostgreSQL migration version 110 for `driver_users`, `driver_sessions`, `driver_events`, driver assignment lifecycle timestamps/status, and driver shift-online state. Real PostgreSQL integration assertions now check those tables/columns and migration idempotence. Schema-only increment; `server-drivers.cjs` still contains MySQL/SQLite SQL and is NOT runtime PostgreSQL-ready.
+- New exact-head CI is running: push general 48247884717, push PostgreSQL 48247884730, PR general 48247887369, PR PostgreSQL 48247887359. No pass/fail conclusion yet.
+- Security review: latest committed source slice does not add credentials or connection URIs; production connection remains environment variable `DATABASE_URL`. Do not put URI/user/password in repository notes.
+- Google Drive rechecked via plugin discovery: connector status `DISABLED_BY_ADMIN / NOT_AVAILABLE`; no authorized Drive read or write route is available. Therefore Drive notes were NOT updated. Exact access blocker: administrator-disabled Google Drive connector; cannot enable/install it from this session.
+- Remaining P0: port driver runtime SQL, then customers/payments/refunds/inventory/TAKATAK and every server query; wire `server.cjs` to PostgreSQL-only production selection; complete schema, real end-to-end flows, safe data migration, persistent backup/restore. PR #14 remains partial and must not be merged as complete.
+- Other hard blockers remain owner-side: authenticated Coolify access and registrar/domain recovery (issue #4); restaurant/provider acceptance (issue #3); verification of historical public `.env` secret rotation and any history rewrite (issue #2). No production credentials, DB, DNS, provider, purchase, customer message, or deployment touched.
+- Do not send completion email to takatak@muse.ai until production is genuinely LIVE and all release gates pass.
+- Next: await exact-head CI; fix any failures; continue driver runtime port and add real PostgreSQL driver-session/OTP workflow tests before moving to the next module.
+
+Signed — ChatGPT for Taktak
+
+---
+
 ## Checkpoint — 2026-12-08 16:35 EST — Finalisation resume
 
 - Main remains `a1062a0431fd315cd8b65de81e01d2a545ab46cf`; latest verified main push CI run `47735265680` SUCCESS. The later main run `47856990353` is CANCELLED, not a new passing release receipt.
