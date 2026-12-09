@@ -1,3 +1,15 @@
+## Checkpoint — 2026-12-09 16:39 EST — general CI green; production startup still NOT PostgreSQL-backed
+
+- PR #14 is open, draft and unmerged; verified head: a6fb5e4fad1295fbd52a5331ebc94113a8cb9a16.
+- General PR CI run 48324774927 completed SUCCESS. All install/export/lint/security-syntax/build/package/native-container steps succeeded.
+- PostgreSQL integration remains 12/12 on code head 4e906480becf3abd9cc537b4db1df6775ca90ec2 (push 48324755778; PR 48324774688).
+- Inspected server.cjs SHA 3ecd4009f72afe0a4f1f950994e465216810e993. It still chooses MySQL via DB_HOST or SQLite fallback; it has no PostgreSQL pool, no ordered central migrations at startup, no PostgreSQL core dbApi, and passes no postgresPool to the customer/payment modules. The new server-postgres.cjs factory/migration runner is not integrated. Core order/settings/driver queries and route-specific SQL remain MySQL/SQLite. Therefore runtime is NOT PostgreSQL-backed and DATABASE_URL wiring is NOT done. Do not launch or enable production based on module CI alone.
+- Next P0: implement PostgreSQL core dbApi and all route SQL with PostgreSQL placeholders/RETURNING/transaction semantics; run central ordered migrations before module initialization; pass postgresPool to all modules; add real-PostgreSQL route-level E2E for checkout, customer/driver, Stripe/webhook, refund/outbox, inventory, kitchen/dispatch and TAKATAK; prove safe data migration and persistent backup/restore.
+- Google Drive connector remains unavailable/administrator-disabled; no Drive read/write could be performed this turn. The previous Drive journal checkpoint is historical and has not been updated.
+- No merge, deployment, payment, DNS, Coolify/provider change, credential exposure, customer/provider message or completion email. PR #14 remains draft/unmerged; project NOT LIVE.
+
+---
+
 # DELIADEN.CA — Agent handoff
 
 ## Checkpoint — 2026-12-09 09:37 EST — PostgreSQL module CI
