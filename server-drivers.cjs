@@ -404,7 +404,7 @@ function createDrivers({ dbApi, sms, realtime, emitOrderStatus }) {
         const orderId = parseInt(req.params.id, 10);
         const driverId = parseInt(req.body?.driver_id, 10);
         if (!driverId) return res.status(400).json({ error: "driver_id requis" });
-        if (isMysql) await dbApi._pool.query("DELETE FROM driver_assignments WHERE order_id=? AND delivered_at IS NULL", [orderId]);
+        if (isMysql || isPostgres) await q("DELETE FROM driver_assignments WHERE order_id=? AND delivered_at IS NULL", [orderId]);
         else dbApi._db.prepare("DELETE FROM driver_assignments WHERE order_id=? AND delivered_at IS NULL").run(orderId);
         await dbApi.assignDriver(orderId, driverId, "réassigné");
         await dbApi.updateOrder(orderId, "dispatched", { note: `Réassigné au livreur #${driverId}` });
