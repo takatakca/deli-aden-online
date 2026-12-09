@@ -2,6 +2,19 @@
 
 ## Current continuation — 2026-12-09 — PostgreSQL production release
 
+1. **P0 — Complete general PR CI** for code head `4e906480becf3abd9cc537b4db1df6775ca90ec2`: run 48324774927 must pass build, syntax/security regressions and native preview.
+2. **P0 — Production bootstrap**: wire `server.cjs` to PostgreSQL `DATABASE_URL`; fail closed unless PostgreSQL is selected; apply ordered migrations before module initialization; ensure every runtime query uses the PostgreSQL pool.
+3. **P0 — Full E2E**: checkout/customer sessions; Stripe intent/webhook idempotency; refunds/outbox retry; inventory recipe deductions/restoration; kitchen/dispatch/driver sessions; TAKATAK merchant handoff. Exercise concurrency, retries and rollback against real PostgreSQL.
+4. **P0 — Data safety**: rehearse non-destructive data migration; verify persistent Coolify PostgreSQL backups and perform a restore proof.
+5. **P0 — Production acceptance**: restore authenticated Coolify and registrar/domain access; owner verifies historical exposed-secret rotation; restaurant/provider acceptance for payments, email/SMS, kitchen, drivers, inventory and TAKATAK.
+6. **P1 — Release**: only after gates pass, review/merge PR #14, deploy exact reviewed SHA, verify DNS/TLS, revision/digest, durable persistence and an authorized real order. Keep PR #12 fail-closed guard until PostgreSQL production gates pass.
+
+Current status: PostgreSQL integration passed 12/12 on code head 4e906480; general PR CI rerun pending. Google Drive remains administrator-disabled. PR #14 remains draft/unmerged; project NOT LIVE.
+
+---
+
+## Current continuation — 2026-12-09 — PostgreSQL production release
+
 1. **P0 — Verify exact-head CI** for `4e906480becf3abd9cc537b4db1df6775ca90ec2`: push and PR PostgreSQL integration plus general Deli Aden CI; ensure TAKATAK payment-handoff idempotency test passes.
 2. **P0 — Production bootstrap**: wire `server.cjs` to PostgreSQL `DATABASE_URL`; fail closed unless PostgreSQL is selected; apply ordered migrations before module initialization; ensure every runtime query uses the PostgreSQL pool.
 3. **P0 — Full E2E**: checkout/customer sessions; Stripe intent/webhook idempotency; refunds/outbox retry; inventory recipe deductions/restoration; kitchen/dispatch/driver sessions; TAKATAK merchant handoff. Exercise concurrency, retries and rollback against real PostgreSQL.
