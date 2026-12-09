@@ -174,6 +174,11 @@ function createTakatak({ dbApi }) {
           "INSERT INTO integration_events (provider, event_type, external_id, payload_json, status, next_retry_at) VALUES (?,?,?,?,?,NOW())",
           [PROVIDER, event_type, ext, payload, ENABLED && configured() ? "pending" : "skipped"],
         );
+      } else if (dbApi.kind === "postgres" && pool()) {
+        await pool().query(
+          "INSERT INTO integration_events (provider, event_type, external_id, payload_json, status, next_retry_at) VALUES ($1,$2,$3,$4,$5,NOW())",
+          [PROVIDER, event_type, ext, payload, ENABLED && configured() ? "pending" : "skipped"],
+        );
       } else if (dbApi.kind === "sqlite" && sqlite()) {
         sqlite()
           .prepare(
@@ -201,9 +206,9 @@ function createTakatak({ dbApi }) {
         (dbApi.kind === "mysql" ? " FOR UPDATE" : ""), [event.key]);
       if (previous) return previous.integration_event_id;
       const result = yield run("INSERT INTO integration_events " +
-        "(provider,event_type,external_id,payload_json,status,next_retry_at) VALUES (?,?,?,?,?,?)",
+        "(provider,event_type,external_id,payload_json,status,next_retry_at) VALUES (?,?,?,?,?,?)" + (dbApi.kind === "postgres" ? " RETURNING id" : ""),
         [PROVIDER, event_type, String(external_id || "").slice(0, 80), JSON.stringify(payload), "pending", nowSqlite()]);
-      const eventId = result.insertId || Number(result.lastInsertRowid);
+      const eventId = result.insertId || result.rows?.[0]?.id || Number(result.lastInsertRowid);
       yield run("INSERT INTO payment_merchant_handoffs (event_key,integration_event_id) VALUES (?,?)", [event.key, eventId]);
       return eventId;
     }, true);
