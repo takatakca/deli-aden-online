@@ -214,4 +214,4 @@ CREATE TABLE IF NOT EXISTS payment_event_deliveries (
   PRIMARY KEY (event_key, channel)
 );
 CREATE INDEX IF NOT EXISTS idx_payment_delivery_due ON payment_event_deliveries(state,next_attempt_ms);
-` }];
+` },, { version: 150, sql: `CREATE TABLE IF NOT EXISTS refund_requests (request_id VARCHAR(80) NOT NULL, order_id BIGINT NOT NULL, payment_id BIGINT NOT NULL, requested_amount_cents BIGINT, amount_cents BIGINT NOT NULL, reason VARCHAR(200) NOT NULL, state VARCHAR(30) NOT NULL, stripe_refund_id VARCHAR(120), created_at_ms BIGINT NOT NULL, PRIMARY KEY (order_id, request_id));` }];
