@@ -470,3 +470,54 @@ test("PostgreSQL TAKATAK queue persists skipped events without external delivery
     await pool.end();
   }
 });
+
+
+test("PostgreSQL TAKATAK payment handoff is idempotent and does not call provider", { skip: !process.env.DELI_PG_TEST_HOST }, async () => {
+  const pool = createPostgresPool({
+    PGHOST: process.env.DELI_PG_TEST_HOST,
+    PGPORT: process.env.DELI_PG_TEST_PORT,
+    PGDATABASE: process.env.DELI_PG_TEST_DATABASE,
+  });
+  const envKeys = ["TAKATAK_INTEGRATION_ENABLED", "TAKATAK_API_BASE_URL", "TAKATAK_API_KEY", "TAKATAK_MERCHANT_ID"];
+  const previousEnv = Object.fromEntries(envKeys.map(key => [key, process.env[key]]));
+  const modulePath = require.resolve("../server-takatak.cjs");
+  const previousModule = require.cache[modulePath];
+  let eventId;
+  const eventKey = "pg-handoff-" + Date.now();
+  try {
+    await migratePostgres(pool, require("../server-postgres-schema.cjs"));
+    process.env.TAKATAK_INTEGRATION_ENABLED = "true";
+    process.env.TAKATAK_API_BASE_URL = "https://example.invalid";
+    process.env.TAKATAK_API_KEY = "ci-only-not-used";
+    process.env.TAKATAK_MERCHANT_ID = "ci-merchant";
+    delete require.cache[modulePath];
+    const { createTakatak } = require("../server-takatak.cjs");
+    const takatak = createTakatak({ dbApi: { kind: "postgres", _pool: pool } });
+    const event = { key: eventKey, occurredAtMs: Date.now() };
+    const first = await takatak.enqueuePayment(event, "merchant.payment.succeeded", {
+      order: { id: 987655, order_number: eventKey, status: "paid", total: 12.5 },
+    }, eventKey);
+    const second = await takatak.enqueuePayment(event, "merchant.payment.succeeded", {
+      order: { id: 987655, order_number: eventKey, status: "paid", total: 12.5 },
+    }, eventKey);
+    assert.equal(first.state, "handed_off");
+    assert.equal(second.receipt, first.receipt);
+    eventId = Number(first.receipt.split(":")[1]);
+    const handoff = await pool.query("SELECT integration_event_id FROM payment_merchant_handoffs WHERE event_key=$1", [eventKey]);
+    assert.equal(Number(handoff.rows[0].integration_event_id), eventId);
+    const queued = await pool.query("SELECT status FROM integration_events WHERE id=$1", [eventId]);
+    assert.equal(queued.rows[0].status, "pending");
+  } finally {
+    if (eventId) {
+      await pool.query("DELETE FROM payment_merchant_handoffs WHERE event_key=$1", [eventKey]);
+      await pool.query("DELETE FROM integration_events WHERE id=$1", [eventId]);
+    }
+    for (const key of envKeys) {
+      if (previousEnv[key] === undefined) delete process.env[key];
+      else process.env[key] = previousEnv[key];
+    }
+    delete require.cache[modulePath];
+    if (previousModule) require.cache[modulePath] = previousModule;
+    await pool.end();
+  }
+});
