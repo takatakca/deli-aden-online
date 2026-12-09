@@ -29,9 +29,14 @@ test("core application schema and concurrent counter allocation", { skip: !proce
     await migratePostgres(pool, migrations);
     const result = await pool.query("SELECT table_name FROM information_schema.tables WHERE table_schema = current_schema()");
     const tables = new Set(result.rows.map(row => row.table_name));
-    for (const name of ["orders", "order_events", "contact_messages", "email_logs", "settings", "menu_overrides", "counters", "drivers", "driver_assignments"]) {
+    for (const name of ["orders", "order_events", "contact_messages", "email_logs", "settings", "menu_overrides", "counters", "drivers", "driver_assignments", "driver_users", "driver_sessions", "driver_events"]) {
       assert.ok(tables.has(name), name);
     }
+    const driverColumns = await pool.query("SELECT column_name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'driver_assignments'");
+    const driverColumnNames = new Set(driverColumns.rows.map(row => row.column_name));
+    for (const name of ["driver_status", "driver_accepted_at", "picked_up_at"]) assert.ok(driverColumnNames.has(name), name);
+    const driverTableColumns = await pool.query("SELECT column_name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'drivers'");
+    assert.ok(driverTableColumns.rows.some(row => row.column_name === "shift_online"));
     const values = await Promise.all(Array.from({ length: 8 }, async () => {
       const result = await pool.query("UPDATE counters SET value = value + 1 WHERE name = $1 RETURNING value", ["order_number"]);
       return result.rows[0].value;
