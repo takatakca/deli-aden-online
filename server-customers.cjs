@@ -150,7 +150,7 @@ async function mountCustomers(app, ctx) {
     : isMysql ? mysqlPool.query(sql, params).then(([r]) => r)
       : Promise.resolve(sqliteDb.prepare(sql).all(...params));
   const exec = (sql, params = []) => isPostgres
-    ? postgresPool.query(/^\\s*INSERT\\b/i.test(sql) ? pgSql(sql) + " RETURNING id" : pgSql(sql), params)
+    ? postgresPool.query(/^\s*INSERT\b/i.test(sql) ? pgSql(sql) + " RETURNING id" : pgSql(sql), params)
     : isMysql ? mysqlPool.query(sql, params).then(([r]) => r)
       : Promise.resolve(sqliteDb.prepare(sql).run(...params));
   const one = (sql, params = []) => q(sql, params).then((r) => (Array.isArray(r) ? r[0] : r) || null);
