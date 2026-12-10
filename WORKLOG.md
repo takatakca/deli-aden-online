@@ -1,3 +1,19 @@
+# DEFINITIVE STOP — 2026-12-09 17:37 (Matt's decision)
+
+Matt's decision, verbatim: “Délices d'Aden : SUR PAUSE, fermé — le client n'a jamais payé, il n'y aura PAS de site web ; arrêter définitivement tout travail sur ce projet.”
+
+**TERMINAL STATUS: STOPPED / CLOSED / NO WEBSITE.** This is a definitive, permanent stop, not a pause pending follow-up and not a continuation request. The client did not pay; no website will be built. Do not resume this project under any circumstances unless Matt explicitly issues a new, superseding decision.
+
+- Immediately stop all coding, testing, verification, research, CI reruns, infrastructure work and other project tasks.
+- Do not merge PR #14. Keep it open/draft/unmerged; do not deploy, publish, pay, change DNS, alter provider/Coolify settings or contact customers/providers.
+- Do not send any “TERMINÉ — Délices d'Aden” email. No completion email is authorized or appropriate.
+- No further project work or verification is queued. This stop supersedes all earlier continuation instructions and task queues below; older entries are historical only.
+- Drive notes could not be updated because the Google Drive connector is administrator-disabled/unavailable. GitHub notes are the authoritative accessible record of this stop until Drive access is restored.
+
+Recorded in GitHub by ChatGPT on the existing PR branch. No application code or production resources changed as part of this stop recording.
+
+---
+
 - 2026-12-09 16:39 EST | ChatGPT — Taktak | codex/postgres-migration-20261207 → PR #14 | general CI green; production runtime bootstrap still blocked; NOT LIVE | Verified general PR CI run 48324774927 completed SUCCESS: npm ci, menu export, lint, server syntax/security regressions, build, exact-revision package and native container exercise all passed. Re-read current PR #14 metadata: open, draft, unmerged; head a6fb5e4fad1295fbd52a5331ebc94113a8cb9a16. Inspected server.cjs (SHA 3ecd4009f72afe0a4f1f950994e465216810e993): it still selects MySQL via DB_HOST or SQLite fallback, has no PostgreSQL pool/migration startup, and passes no postgresPool to customer/payment mounts. server-postgres.cjs and module-level PostgreSQL paths exist, but main dbApi and route SQL remain MySQL/SQLite; do NOT switch production or claim DATABASE_URL wiring complete. PostgreSQL integration 12/12 remains verified on code head 4e906480becf3abd9cc537b4db1df6775ca90ec2 (runs 48324755778 and 48324774688). Google Drive connector unavailable/administrator-disabled; no Drive read/write. No merge, deploy, payment, DNS, credentials, provider changes or external email. | Next: implement and test complete PostgreSQL dbApi + ordered migration bootstrap in server.cjs, pass postgresPool to all modules, then real-PG route E2E, migration rehearsal, backup/restore, owner/Coolify/registrar/provider acceptance; keep PR draft and do not send TERMINÉ email.
 
 - 2026-12-09 | ChatGPT — Taktak | codex/postgres-migration-20261207 → PR #14 | PostgreSQL CI passed 12/12 on code head 4e906480; general PR CI rerun pending | Fixed TAKATAK handoff timestamp; push and PR PostgreSQL integration both passed all 12 tests; general Deli Aden CI rerun started after concurrency cancellation | Confirm general CI 48324774927, then continue server.cjs production bootstrap, complete checkout E2E, safe data migration and backup/restore
