@@ -1,3 +1,19 @@
+# DEFINITIVE STOP — 2026-12-09 17:37 (Matt's decision)
+
+Matt's decision, verbatim: “Délices d'Aden : SUR PAUSE, fermé — le client n'a jamais payé, il n'y aura PAS de site web ; arrêter définitivement tout travail sur ce projet.”
+
+**TERMINAL STATUS: STOPPED / CLOSED / NO WEBSITE.** This is a definitive, permanent stop, not a pause pending follow-up and not a continuation request. The client did not pay; no website will be built. Do not resume this project under any circumstances unless Matt explicitly issues a new, superseding decision.
+
+- Immediately stop all coding, testing, verification, research, CI reruns, infrastructure work and other project tasks.
+- Do not merge PR #14. Keep it open/draft/unmerged; do not deploy, publish, pay, change DNS, alter provider/Coolify settings or contact customers/providers.
+- Do not send any “TERMINÉ — Délices d'Aden” email. No completion email is authorized or appropriate.
+- No further project work or verification is queued. This stop supersedes all earlier continuation instructions and task queues below; older entries are historical only.
+- Drive notes could not be updated because the Google Drive connector is administrator-disabled/unavailable. GitHub notes are the authoritative accessible record of this stop until Drive access is restored.
+
+Recorded in GitHub by ChatGPT on the existing PR branch. No application code or production resources changed as part of this stop recording.
+
+---
+
 # DELIADEN.CA — Task queue
 
 ## Current continuation — 2026-12-09 — PostgreSQL production release
