@@ -45,10 +45,11 @@ function createRefundService(deps) {
   const outbox = deps.outbox || createPaymentOutbox(deps);
   const db = createTransaction(deps);
   const now = deps.now || Date.now;
-  const lock = kind === "mysql" ? " FOR UPDATE" : "";
+  const lock = kind === "mysql" || kind === "postgres" ? " FOR UPDATE" : "";
 
   async function init() {
     await outbox.init();
+    if (kind === "postgres") return; // refund_requests is created by the central migration set
     const columns = "request_id VARCHAR(80) NOT NULL, order_id BIGINT NOT NULL, payment_id BIGINT NOT NULL, " +
       "requested_amount_cents BIGINT NULL, amount_cents BIGINT NOT NULL, reason VARCHAR(200) NOT NULL, " +
       "state VARCHAR(30) NOT NULL, stripe_refund_id VARCHAR(120) NULL, created_at_ms BIGINT NOT NULL, " +

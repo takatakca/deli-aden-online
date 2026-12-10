@@ -1,4 +1,99 @@
+# DEFINITIVE STOP — 2026-12-09 17:37 (Matt's decision)
+
+Matt's decision, verbatim: “Délices d'Aden : SUR PAUSE, fermé — le client n'a jamais payé, il n'y aura PAS de site web ; arrêter définitivement tout travail sur ce projet.”
+
+**TERMINAL STATUS: STOPPED / CLOSED / NO WEBSITE.** This is a definitive, permanent stop, not a pause pending follow-up and not a continuation request. The client did not pay; no website will be built. Do not resume this project under any circumstances unless Matt explicitly issues a new, superseding decision.
+
+- Immediately stop all coding, testing, verification, research, CI reruns, infrastructure work and other project tasks.
+- Do not merge PR #14. Keep it open/draft/unmerged; do not deploy, publish, pay, change DNS, alter provider/Coolify settings or contact customers/providers.
+- Do not send any “TERMINÉ — Délices d'Aden” email. No completion email is authorized or appropriate.
+- No further project work or verification is queued. This stop supersedes all earlier continuation instructions and task queues below; older entries are historical only.
+- Drive notes could not be updated because the Google Drive connector is administrator-disabled/unavailable. GitHub notes are the authoritative accessible record of this stop until Drive access is restored.
+
+Recorded in GitHub by ChatGPT on the existing PR branch. No application code or production resources changed as part of this stop recording.
+
+---
+
 # DELIADEN.CA — Task queue
+
+## Current continuation — 2026-12-09 — PostgreSQL production release
+
+1. **DONE — General PR CI** run 48324774927 completed SUCCESS (install, export, lint, syntax/security regressions, build, packaging and native-container exercise).
+2. **P0 — Production bootstrap**: wire `server.cjs` to PostgreSQL `DATABASE_URL`; fail closed unless PostgreSQL is selected; apply ordered migrations before module initialization; ensure every runtime query uses the PostgreSQL pool.
+3. **P0 — Full E2E**: checkout/customer sessions; Stripe intent/webhook idempotency; refunds/outbox retry; inventory recipe deductions/restoration; kitchen/dispatch/driver sessions; TAKATAK merchant handoff. Exercise concurrency, retries and rollback against real PostgreSQL.
+4. **P0 — Data safety**: rehearse non-destructive data migration; verify persistent Coolify PostgreSQL backups and perform a restore proof.
+5. **P0 — Production acceptance**: restore authenticated Coolify and registrar/domain access; owner verifies historical exposed-secret rotation; restaurant/provider acceptance for payments, email/SMS, kitchen, drivers, inventory and TAKATAK.
+6. **P1 — Release**: only after gates pass, review/merge PR #14, deploy exact reviewed SHA, verify DNS/TLS, revision/digest, durable persistence and an authorized real order. Keep PR #12 fail-closed guard until PostgreSQL production gates pass.
+
+Current status: PostgreSQL integration passed 12/12 on code head 4e906480 and general PR CI 48324774927 passed. Critical blocker remains: server.cjs is still MySQL/SQLite only, not wired to DATABASE_URL or central migrations. Google Drive unavailable/admin-disabled. PR #14 remains draft/unmerged; project NOT LIVE.
+
+---
+
+## Current continuation — 2026-12-09 — PostgreSQL production release
+
+1. **P0 — Verify exact-head CI** for `4e906480becf3abd9cc537b4db1df6775ca90ec2`: push and PR PostgreSQL integration plus general Deli Aden CI; ensure TAKATAK payment-handoff idempotency test passes.
+2. **P0 — Production bootstrap**: wire `server.cjs` to PostgreSQL `DATABASE_URL`; fail closed unless PostgreSQL is selected; apply ordered migrations before module initialization; ensure every runtime query uses the PostgreSQL pool.
+3. **P0 — Full E2E**: checkout/customer sessions; Stripe intent/webhook idempotency; refunds/outbox retry; inventory recipe deductions/restoration; kitchen/dispatch/driver sessions; TAKATAK merchant handoff. Exercise concurrency, retries and rollback against real PostgreSQL.
+4. **P0 — Data safety**: rehearse non-destructive data migration; verify persistent Coolify PostgreSQL backups and perform a restore proof.
+5. **P0 — Production acceptance**: restore authenticated Coolify and registrar/domain access; owner verifies historical exposed-secret rotation; restaurant/provider acceptance for payments, email/SMS, kitchen, drivers, inventory and TAKATAK.
+6. **P1 — Release**: only after gates pass, review/merge PR #14, deploy exact reviewed SHA, verify DNS/TLS, revision/digest, durable persistence and an authorized real order. Keep PR #12 fail-closed guard until PostgreSQL production gates pass.
+
+Current status: prior PostgreSQL suite passed 11/11; a new TAKATAK handoff test exposed a timestamp helper error, now fixed and awaiting exact-head CI. Google Drive remains administrator-disabled. PR #14 remains draft/unmerged; project NOT LIVE.
+
+---
+
+## Current continuation — 2026-12-09 — PostgreSQL production release
+
+1. **P0 — Verify exact-head CI** for `0b71b3393b289ae7a0631efc0e050ae97e0bf481`: push and PR PostgreSQL integration plus general Deli Aden CI; confirm idempotent TAKATAK payment handoff test.
+2. **P0 — Production bootstrap**: wire `server.cjs` to PostgreSQL `DATABASE_URL`; fail closed unless PostgreSQL is selected; apply ordered migrations before module initialization; ensure every runtime query uses the PostgreSQL pool.
+3. **P0 — Full E2E**: checkout/customer sessions; Stripe intent/webhook idempotency; refunds/outbox retry; inventory recipe deductions/restoration; kitchen/dispatch/driver sessions; TAKATAK merchant handoff. Exercise concurrency, retries and rollback against real PostgreSQL.
+4. **P0 — Data safety**: rehearse non-destructive data migration; verify persistent Coolify PostgreSQL backups and perform a restore proof.
+5. **P0 — Production acceptance**: restore authenticated Coolify and registrar/domain access; owner verifies historical exposed-secret rotation; restaurant/provider acceptance for payments, email/SMS, kitchen, drivers, inventory and TAKATAK.
+6. **P1 — Release**: only after gates pass, review/merge PR #14, deploy exact reviewed SHA, verify DNS/TLS, revision/digest, durable persistence and an authorized real order. Keep PR #12 fail-closed guard until PostgreSQL release gates pass.
+
+Current status: PostgreSQL integration passed 11/11 on prior code head; latest exact-head CI is running. Google Drive remains administrator-disabled. PR #14 remains draft/unmerged; project NOT LIVE.
+
+---
+
+## Current continuation — 2026-12-09 — PostgreSQL production release
+
+1. **P0 — Verify exact-head CI** for `3408e3a75a666080219be2cbf6f5aa6ef6c8882c`: push and PR PostgreSQL integration plus general Deli Aden CI. Fix every failure before merge.
+2. **P0 — Production bootstrap**: wire `server.cjs` to PostgreSQL `DATABASE_URL`; fail closed unless PostgreSQL is selected; apply ordered migrations before module initialization; ensure all operational query paths use the PostgreSQL pool.
+3. **P0 — Full E2E**: checkout and customer sessions; Stripe intent/webhook idempotency; refunds and outbox recovery; inventory recipe deductions/restoration; kitchen/dispatch/driver sessions; TAKATAK merchant handoff. Exercise concurrency, retries and rollback against real PostgreSQL.
+4. **P0 — Data safety**: rehearse a non-destructive data migration; verify persistent Coolify PostgreSQL backups and perform a restore proof.
+5. **P0 — Production acceptance**: restore authenticated Coolify and registrar/domain access; owner verifies historical exposed-secret rotation; restaurant/provider acceptance for payments, email/SMS, kitchen, drivers, inventory and TAKATAK.
+6. **P1 — Release**: only after gates pass, review/merge PR #14, deploy exact reviewed SHA, verify DNS/TLS, revision/digest, persistence and an authorized real order. Keep PR #12 fail-closed guard until PostgreSQL production gates pass.
+
+Current status: driver, customer, payment/refund/outbox, inventory and TAKATAK PostgreSQL slices committed; exact-head CI running. Google Drive remains administrator-disabled. PR #14 remains draft/unmerged; project NOT LIVE.
+
+---
+
+## Current continuation — 2026-12-09 — PostgreSQL production parity
+
+1. **P0 — Verify current exact-head CI** for `f3aa04cb9c689b1fe4ef5afff5fe761d70adf2d2`: PostgreSQL and general CI for both push and PR events. Fix any failures before adding further code.
+2. **P0 — Inventory**: add central PostgreSQL schema migration for suppliers, ingredients, inventory transactions, recipes, purchase orders/items, waste logs and order deduction/restoration columns; port runtime DAL and add real-PG stock/recipe/receiving/waste tests.
+3. **P0 — TAKATAK integration**: migrate integration event and merchant handoff tables; port queue enqueue/claim/retry/diagnostics and worker; test without external provider calls.
+4. **P0 — Runtime bootstrap**: wire `server.cjs` to PostgreSQL `DATABASE_URL`; run ordered migrations before modules mount; fail closed in production unless PostgreSQL is selected.
+5. **P0 — E2E/data safety**: checkout, customer and driver sessions, Stripe webhook idempotency, refunds/outbox, inventory deductions, kitchen/dispatch, merchant handoff; safe migration rehearsal and persistent backup/restore proof.
+6. **P0 — Production acceptance**: restore authenticated Coolify and registrar/domain access; owner verifies historical exposed-secret rotation; restaurant/provider acceptance for payment, email/SMS, kitchen, driver, inventory and TAKATAK.
+7. **P1 — Release**: only after gates pass, review/merge PR #14, deploy exact reviewed SHA, verify DNS/TLS, revision/digest, durable persistence and an authorized real order. Keep PR #12 fail-closed guard until PostgreSQL production gates pass.
+
+Current status: driver/customer/payment/refund/outbox PostgreSQL slices committed; exact-head CI in progress. Google Drive remains administrator-disabled. PR #14 stays draft/unmerged; project NOT LIVE.
+
+---
+
+## Current continuation — 2026-12-09 — PostgreSQL production parity
+
+1. **P0 — Runtime bootstrap**: wire `server.cjs` to PostgreSQL pool using `DATABASE_URL`; refuse production startup without PostgreSQL; run ordered migrations before mounting modules. No production deployment until proven.
+2. **P0 — Remaining modules**: port payments/refunds/payment outbox, inventory, TAKATAK and every remaining SQL path to PostgreSQL; ensure all module DDL is versioned in `server-postgres-schema.cjs`.
+3. **P0 — End-to-end proof**: real PostgreSQL tests for checkout, customer/driver auth, Stripe webhook idempotency, refund/outbox delivery, inventory deductions, kitchen/dispatch and merchant handoff; verify transaction atomicity and concurrency.
+4. **P0 — Data safety**: rehearse non-destructive data migration, then verify persistent Coolify PostgreSQL backup and restore.
+5. **P0 — Production acceptance**: obtain authenticated Coolify and registrar/domain access; owner verifies historical exposed-secret rotation; restaurant/provider acceptance for payments, email/SMS, kitchen, drivers, inventory and TAKATAK.
+6. **P1 — Release**: after all above, review/merge PR #14, deploy exact reviewed SHA, verify DNS/TLS, revision/digest, durable writes and a real authorized order journey. Keep PR #12 fail-closed guard until PostgreSQL release gates pass.
+
+Current status: driver and customer runtime slices committed; exact-head CI not yet reported; Google Drive connector remains administrator-disabled. PR #14 stays draft/unmerged; NOT LIVE.
+
+---
 
 ## Current continuation — 2026-12-05 21:57 America/Toronto — Taktak
 

@@ -40,30 +40,36 @@ function convert(qty, fromUnit, toUnit) {
 
 function createInventory({ dbApi, realtime, sendAdminSms, sendAdminEmail, logOrderEvent, onLowStock }) {
   const isMysql = dbApi.kind === "mysql";
+  const isPostgres = dbApi.kind === "postgres";
   const LOW_EMAIL = String(process.env.ENABLE_LOW_STOCK_EMAIL || "").toLowerCase() === "true";
   const LOW_SMS = String(process.env.ENABLE_LOW_STOCK_SMS || "").toLowerCase() === "true";
   const alerted = new Set(); // ingredient ids already alerted (cleared when restocked)
 
+  function pgSql(sql) { let i = 0; return sql.replace(/\?/g, () => "$" + (++i)); }
   async function q(sql, params = []) {
+    if (isPostgres) { const result = await dbApi._pool.query(pgSql(sql), params); return /^\s*(?:SELECT|WITH)\b/i.test(sql) ? result.rows : result; }
     if (isMysql) { const [r] = await dbApi._pool.query(sql, params); return r; }
     const s = dbApi._db.prepare(sql);
     if (/^\s*select/i.test(sql)) return s.all(...params);
     return s.run(...params);
   }
   async function qOne(sql, params = []) {
+    if (isPostgres) { const result = await dbApi._pool.query(pgSql(sql), params); return result.rows[0] || null; }
     if (isMysql) { const [r] = await dbApi._pool.query(sql, params); return r[0] || null; }
     return dbApi._db.prepare(sql).get(...params) || null;
   }
   async function insertId(sql, params = []) {
+    if (isPostgres) { const result = await dbApi._pool.query(pgSql(sql) + " RETURNING id", params); return result.rows[0].id; }
     if (isMysql) { const [r] = await dbApi._pool.query(sql, params); return r.insertId; }
     return dbApi._db.prepare(sql).run(...params).lastInsertRowid;
   }
-  const NOW = () => (isMysql ? "NOW()" : "datetime('now')");
+  const NOW = () => (isMysql ? "NOW()" : isPostgres ? "CURRENT_TIMESTAMP" : "datetime('now')");
 
   // -------------------------------------------------------------------
   // Schema
   // -------------------------------------------------------------------
   async function init() {
+    if (isPostgres) return; // inventory DDL is managed by the central migration set
     if (isMysql) {
       const p = dbApi._pool;
       await p.query(`CREATE TABLE IF NOT EXISTS suppliers (
@@ -390,9 +396,9 @@ function createInventory({ dbApi, realtime, sendAdminSms, sendAdminEmail, logOrd
       const r = await qOne(`SELECT COALESCE(SUM(estimated_cost),0) AS c FROM waste_logs WHERE created_at >= ${expr}`);
       return dec(r ? r.c : 0);
     };
-    const today = isMysql ? "CURDATE()" : "date('now')";
-    const week = isMysql ? "DATE_SUB(NOW(), INTERVAL 7 DAY)" : "datetime('now','-7 day')";
-    const month = isMysql ? "DATE_SUB(NOW(), INTERVAL 30 DAY)" : "datetime('now','-30 day')";
+    const today = isMysql ? "CURDATE()" : isPostgres ? "CURRENT_DATE" : "date('now')";
+    const week = isMysql ? "DATE_SUB(NOW(), INTERVAL 7 DAY)" : isPostgres ? "CURRENT_TIMESTAMP - INTERVAL '7 days'" : "datetime('now','-7 day')";
+    const month = isMysql ? "DATE_SUB(NOW(), INTERVAL 30 DAY)" : isPostgres ? "CURRENT_TIMESTAMP - INTERVAL '30 days'" : "datetime('now','-30 day')";
 
     // theoretical food cost per menu item
     const recipeRows = await q(
