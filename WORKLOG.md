@@ -35,3 +35,6 @@ Newest first, one line per piece of work. Rule: `AGENTS.md` › Work log rule.
 Format: `YYYY-MM-DD | agent | branch → PR | status | what | next step`
 
 - 2026-10-08 | claude (owner setup) | default branch | done | Added the work log rule, this log and the stop reminder | every agent follows AGENTS.md › Work log rule
+
+<!-- notes PR #12 (union append-only, 2026-12-16) -->
+- 2026-12-06 | ChatGPT — TAKATAK | codex/live-postgres-safety-gate-20261206 → new PR | live safety gate coded; CI pending | Fail closed if production operational ordering would run on unported MySQL/SQLite backend; add isolated regression tests; no provider calls, purchases, DNS or deployment | Next: full PostgreSQL persistence migration per issue #10, then LIVE-only approved acceptance with Matt per external send
