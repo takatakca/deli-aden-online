@@ -112,13 +112,15 @@ function safePayload(event_type, data) {
 }
 
 function createTakatak({ dbApi }) {
-  const pool = () => (dbApi.kind === "mysql" ? dbApi._pool : null);
+  const pool = () => (dbApi.kind === "mysql" || dbApi.kind === "postgres" ? dbApi._pool : null);
   const sqlite = () => (dbApi.kind === "sqlite" ? dbApi._db : null);
   let lastSuccessAt = null;
   let workerTimer = null;
 
   async function init() {
-    if (dbApi.kind === "mysql" && pool()) {
+    if (dbApi.kind === "postgres") {
+      // Central versioned migrations create integration_events and payment_merchant_handoffs.
+    } else if (dbApi.kind === "mysql" && pool()) {
       await pool().query(`CREATE TABLE IF NOT EXISTS integration_events (
         id INT AUTO_INCREMENT PRIMARY KEY,
         provider VARCHAR(40) NOT NULL,
@@ -150,12 +152,14 @@ function createTakatak({ dbApi }) {
       )`);
       sqlite().exec("CREATE INDEX IF NOT EXISTS idx_int_status ON integration_events(provider, status)");
     }
-    const db = createTransaction({ kind: dbApi.kind, mysqlPool: pool(), sqliteDb: sqlite() });
-    await db(function* () {
-      yield run("CREATE TABLE IF NOT EXISTS payment_merchant_handoffs (" +
-        "event_key VARCHAR(64) PRIMARY KEY, integration_event_id BIGINT NOT NULL)" +
-        (dbApi.kind === "mysql" ? " ENGINE=InnoDB DEFAULT CHARSET=utf8mb4" : ""));
-    });
+    if (dbApi.kind !== "postgres") {
+      const db = createTransaction({ kind: dbApi.kind, mysqlPool: pool(), sqliteDb: sqlite(), postgresPool: dbApi.kind === "postgres" ? pool() : undefined });
+      await db(function* () {
+        yield run("CREATE TABLE IF NOT EXISTS payment_merchant_handoffs (" +
+          "event_key VARCHAR(64) PRIMARY KEY, integration_event_id BIGINT NOT NULL)" +
+          (dbApi.kind === "mysql" ? " ENGINE=InnoDB DEFAULT CHARSET=utf8mb4" : ""));
+      });
+    }
     startWorker();
   }
 
@@ -168,6 +172,11 @@ function createTakatak({ dbApi }) {
       if (dbApi.kind === "mysql" && pool()) {
         await pool().query(
           "INSERT INTO integration_events (provider, event_type, external_id, payload_json, status, next_retry_at) VALUES (?,?,?,?,?,NOW())",
+          [PROVIDER, event_type, ext, payload, ENABLED && configured() ? "pending" : "skipped"],
+        );
+      } else if (dbApi.kind === "postgres" && pool()) {
+        await pool().query(
+          "INSERT INTO integration_events (provider, event_type, external_id, payload_json, status, next_retry_at) VALUES ($1,$2,$3,$4,$5,NOW())",
           [PROVIDER, event_type, ext, payload, ENABLED && configured() ? "pending" : "skipped"],
         );
       } else if (dbApi.kind === "sqlite" && sqlite()) {
@@ -191,15 +200,16 @@ function createTakatak({ dbApi }) {
     if (!EVENT_TYPES.includes(event_type)) throw new Error("Unsupported payment integration event");
     const payload = safePayload(event_type, data);
     payload.occurred_at = new Date(event.occurredAtMs).toISOString();
-    const db = createTransaction({ kind: dbApi.kind, mysqlPool: pool(), sqliteDb: sqlite() });
+    const db = createTransaction({ kind: dbApi.kind, mysqlPool: pool(), sqliteDb: sqlite(), postgresPool: dbApi.kind === "postgres" ? pool() : undefined });
     const id = await db(function* () {
+      if (dbApi.kind === "postgres") yield run("SELECT pg_advisory_xact_lock(hashtext(?))", [event.key]);
       const previous = yield get("SELECT integration_event_id FROM payment_merchant_handoffs WHERE event_key=?" +
-        (dbApi.kind === "mysql" ? " FOR UPDATE" : ""), [event.key]);
+        (dbApi.kind === "mysql" || dbApi.kind === "postgres" ? " FOR UPDATE" : ""), [event.key]);
       if (previous) return previous.integration_event_id;
       const result = yield run("INSERT INTO integration_events " +
-        "(provider,event_type,external_id,payload_json,status,next_retry_at) VALUES (?,?,?,?,?,?)",
-        [PROVIDER, event_type, String(external_id || "").slice(0, 80), JSON.stringify(payload), "pending", nowSqlite()]);
-      const eventId = result.insertId || Number(result.lastInsertRowid);
+        "(provider,event_type,external_id,payload_json,status,next_retry_at) VALUES (?,?,?,?,?,?)" + (dbApi.kind === "postgres" ? " RETURNING id" : ""),
+        [PROVIDER, event_type, String(external_id || "").slice(0, 80), JSON.stringify(payload), "pending", dbApi.kind === "postgres" ? new Date().toISOString() : nowSqlite()]);
+      const eventId = result.insertId || result.rows?.[0]?.id || Number(result.lastInsertRowid);
       yield run("INSERT INTO payment_merchant_handoffs (event_key,integration_event_id) VALUES (?,?)", [event.key, eventId]);
       return eventId;
     }, true);
@@ -226,6 +236,10 @@ function createTakatak({ dbApi }) {
       );
       return rows;
     }
+    if (dbApi.kind === "postgres" && pool()) {
+      const result = await pool().query("SELECT * FROM integration_events WHERE provider=$1 AND status IN ('pending','retrying') AND attempts < $2 AND (next_retry_at IS NULL OR next_retry_at <= NOW()) ORDER BY id ASC LIMIT $3", [PROVIDER, MAX_ATTEMPTS, limit]);
+      return result.rows;
+    }
     if (dbApi.kind === "sqlite" && sqlite()) {
       return sqlite()
         .prepare(
@@ -243,6 +257,8 @@ function createTakatak({ dbApi }) {
     lastSuccessAt = new Date().toISOString();
     if (dbApi.kind === "mysql" && pool()) {
       await pool().query("UPDATE integration_events SET status='sent', sent_at=NOW(), last_error=NULL WHERE id=?", [id]);
+    } else if (dbApi.kind === "postgres" && pool()) {
+      await pool().query("UPDATE integration_events SET status='sent', sent_at=NOW(), last_error=NULL WHERE id=$1", [id]);
     } else if (sqlite()) {
       sqlite().prepare("UPDATE integration_events SET status='sent', sent_at=?, last_error=NULL WHERE id=?").run(nowSqlite(), id);
     }
@@ -259,6 +275,8 @@ function createTakatak({ dbApi }) {
       await pool().query("UPDATE integration_events SET attempts=?, status=?, last_error=?, next_retry_at=? WHERE id=?", [
         attempts, status, err, exhausted ? null : retryAt, row.id,
       ]);
+    } else if (dbApi.kind === "postgres" && pool()) {
+      await pool().query("UPDATE integration_events SET attempts=$1, status=$2, last_error=$3, next_retry_at=$4 WHERE id=$5", [attempts, status, err, exhausted ? null : retryAt, row.id]);
     } else if (sqlite()) {
       sqlite()
         .prepare("UPDATE integration_events SET attempts=?, status=?, last_error=?, next_retry_at=? WHERE id=?")
@@ -329,6 +347,11 @@ function createTakatak({ dbApi }) {
         for (const r of rows) applyCount(counts, r.status, Number(r.c));
         const [ls] = await pool().query("SELECT MAX(sent_at) s FROM integration_events WHERE provider=? AND status='sent'", [PROVIDER]);
         if (ls[0] && ls[0].s) lastSuccessAt = new Date(ls[0].s).toISOString();
+      } else if (dbApi.kind === "postgres" && pool()) {
+        const result = await pool().query("SELECT status, COUNT(*) c FROM integration_events WHERE provider=$1 GROUP BY status", [PROVIDER]);
+        for (const r of result.rows) applyCount(counts, r.status, Number(r.c));
+        const latest = await pool().query("SELECT MAX(sent_at) s FROM integration_events WHERE provider=$1 AND status='sent'", [PROVIDER]);
+        if (latest.rows[0]?.s) lastSuccessAt = new Date(latest.rows[0].s).toISOString();
       } else if (sqlite()) {
         for (const r of sqlite().prepare("SELECT status, COUNT(*) c FROM integration_events WHERE provider=? GROUP BY status").all(PROVIDER)) {
           applyCount(counts, r.status, Number(r.c));
@@ -370,6 +393,10 @@ function createTakatak({ dbApi }) {
         );
         return rows;
       }
+      if (dbApi.kind === "postgres" && pool()) {
+        const result = await pool().query("SELECT id, event_type, external_id, status, attempts, last_error, created_at, sent_at FROM integration_events WHERE provider=$1 ORDER BY id DESC LIMIT $2", [PROVIDER, lim]);
+        return result.rows;
+      }
       if (sqlite()) {
         return sqlite()
           .prepare(
@@ -396,6 +423,8 @@ function createTakatak({ dbApi }) {
       try {
         if (dbApi.kind === "mysql" && pool()) {
           await pool().query("UPDATE integration_events SET status='pending', attempts=0, next_retry_at=NOW() WHERE provider=? AND status='failed'", [PROVIDER]);
+        } else if (dbApi.kind === "postgres" && pool()) {
+          await pool().query("UPDATE integration_events SET status='pending', attempts=0, next_retry_at=NOW() WHERE provider=$1 AND status='failed'", [PROVIDER]);
         } else if (sqlite()) {
           sqlite().prepare("UPDATE integration_events SET status='pending', attempts=0, next_retry_at=? WHERE provider=? AND status='failed'").run(nowSqlite(), PROVIDER);
         }

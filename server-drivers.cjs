@@ -9,7 +9,7 @@ const OTP_TTL_MS = 10 * 60 * 1000;
 
 function sha256(v) { return crypto.createHash("sha256").update(String(v)).digest("hex"); }
 function randToken(len = 32) { return crypto.randomBytes(len).toString("hex"); }
-function randPin(n = 6) { return String(Math.floor(Math.random() * 10 ** n)).padStart(n, "0"); }
+function randPin(n = 6) { return String(crypto.randomInt(0, 10 ** n)).padStart(n, "0"); }
 
 // Simple in-memory rate limiter for driver login/OTP
 function rateLimit({ windowMs, max }) {
@@ -27,20 +27,34 @@ const loginLimit = rateLimit({ windowMs: 15 * 60 * 1000, max: 10 });
 
 function createDrivers({ dbApi, sms, realtime, emitOrderStatus }) {
   const isMysql = dbApi.kind === "mysql";
+  const isPostgres = dbApi.kind === "postgres";
 
+  function postgresSql(sql) {
+    let index = 0;
+    return sql.replace(/\?/g, () => "$" + (++index));
+  }
   async function q(sql, params = []) {
+    if (isPostgres) {
+      const result = await dbApi._pool.query(postgresSql(sql), params);
+      return /^\s*(?:SELECT|WITH)\b/i.test(sql) ? result.rows : result;
+    }
     if (isMysql) { const [r] = await dbApi._pool.query(sql, params); return r; }
-    // sqlite: SELECT vs write
     const s = dbApi._db.prepare(sql);
     if (/^\s*select/i.test(sql)) return s.all(...params);
     return s.run(...params);
   }
   async function qOne(sql, params = []) {
+    if (isPostgres) {
+      const result = await dbApi._pool.query(postgresSql(sql), params);
+      return result.rows[0] || null;
+    }
     if (isMysql) { const [r] = await dbApi._pool.query(sql, params); return r[0] || null; }
     return dbApi._db.prepare(sql).get(...params) || null;
   }
 
   async function init() {
+    // PostgreSQL DDL is versioned and applied by server-postgres-schema.cjs before module init.
+    if (isPostgres) return;
     if (isMysql) {
       await dbApi._pool.query(`CREATE TABLE IF NOT EXISTS driver_users (
         id INT AUTO_INCREMENT PRIMARY KEY,
@@ -126,6 +140,10 @@ function createDrivers({ dbApi, sms, realtime, emitOrderStatus }) {
       await q("UPDATE driver_users SET phone=?, active=? WHERE driver_id=?", [norm, driver.active ? 1 : 0, driver.id]);
       return { ...existing, phone: norm };
     }
+    if (isPostgres) {
+      const result = await dbApi._pool.query("INSERT INTO driver_users (driver_id, phone, active) VALUES ($1,$2,$3) RETURNING id", [driver.id, norm, driver.active ? 1 : 0]);
+      return { id: result.rows[0].id, driver_id: driver.id, phone: norm, active: driver.active ? 1 : 0, pin_hash: null, otp_hash: null, otp_expires_at: null };
+    }
     if (isMysql) {
       const [r] = await dbApi._pool.query("INSERT INTO driver_users (driver_id, phone, active) VALUES (?,?,?)", [driver.id, norm, driver.active ? 1 : 0]);
       return { id: r.insertId, driver_id: driver.id, phone: norm, active: 1, pin_hash: null, otp_hash: null, otp_expires_at: null };
@@ -154,7 +172,7 @@ function createDrivers({ dbApi, sms, realtime, emitOrderStatus }) {
     const expires = new Date(Date.now() + SESSION_TTL_HOURS * 3600 * 1000);
     const expStr = isMysql ? expires.toISOString().slice(0, 19).replace("T", " ") : expires.toISOString();
     await q("INSERT INTO driver_sessions (driver_id, token_hash, expires_at) VALUES (?,?,?)", [driverId, tokenHash, expStr]);
-    await q("UPDATE driver_users SET last_login_at=" + (isMysql ? "CURRENT_TIMESTAMP" : "datetime('now')") + " WHERE driver_id=?", [driverId]);
+    await q("UPDATE driver_users SET last_login_at=CURRENT_TIMESTAMP WHERE driver_id=?", [driverId]);
     return { token, expires_at: expires.toISOString() };
   }
 
@@ -207,7 +225,7 @@ function createDrivers({ dbApi, sms, realtime, emitOrderStatus }) {
   }
 
   async function updateAssignmentStatus(orderId, driverId, newStatus, extraCol) {
-    const nowSql = isMysql ? "CURRENT_TIMESTAMP" : "datetime('now')";
+    const nowSql = (isMysql || isPostgres) ? "CURRENT_TIMESTAMP" : "datetime('now')";
     const sets = ["driver_status = ?"];
     const params = [newStatus];
     if (extraCol) { sets.push(`${extraCol} = ${nowSql}`); }
@@ -260,8 +278,13 @@ function createDrivers({ dbApi, sms, realtime, emitOrderStatus }) {
         if (u.otp_hash && u.otp_expires_at) {
           const exp = u.otp_expires_at instanceof Date ? u.otp_expires_at.getTime() : Date.parse(u.otp_expires_at);
           if (exp && exp > Date.now() && await bcrypt.compare(code, u.otp_hash)) {
-            ok = true;
-            await q("UPDATE driver_users SET otp_hash=NULL, otp_expires_at=NULL WHERE driver_id=?", [found.driver.id]);
+            const expiryCheck = isPostgres || isMysql ? "CURRENT_TIMESTAMP" : "datetime('now')";
+            const consumed = await q(
+              "UPDATE driver_users SET otp_hash=NULL, otp_expires_at=NULL WHERE driver_id=? AND otp_hash=? AND otp_expires_at > " + expiryCheck,
+              [found.driver.id, u.otp_hash]
+            );
+            const changed = consumed.rowCount ?? consumed.affectedRows ?? consumed.changes ?? 0;
+            ok = changed > 0;
           }
         }
         // Try PIN
@@ -270,6 +293,13 @@ function createDrivers({ dbApi, sms, realtime, emitOrderStatus }) {
 
         const sess = await createSession(found.driver.id);
         res.json({ ok: true, token: sess.token, expires_at: sess.expires_at, driver: { id: found.driver.id, name: found.driver.name, phone: found.driver.phone } });
+      } catch (err) { console.error(err); res.status(500).json({ error: "Erreur" }); }
+    });
+
+    app.post("/api/driver/logout", driverAuth, async (req, res) => {
+      try {
+        await q("DELETE FROM driver_sessions WHERE id=? AND driver_id=?", [req.driverSessionId, req.driver.id]);
+        res.json({ ok: true });
       } catch (err) { console.error(err); res.status(500).json({ error: "Erreur" }); }
     });
 
@@ -365,7 +395,7 @@ function createDrivers({ dbApi, sms, realtime, emitOrderStatus }) {
       try {
         const orderId = parseInt(req.params.id, 10);
         // "Delete" active assignments to unassign
-        if (isMysql) await dbApi._pool.query("DELETE FROM driver_assignments WHERE order_id=? AND delivered_at IS NULL", [orderId]);
+        if (isMysql || isPostgres) await q("DELETE FROM driver_assignments WHERE order_id=? AND delivered_at IS NULL", [orderId]);
         else dbApi._db.prepare("DELETE FROM driver_assignments WHERE order_id=? AND delivered_at IS NULL").run(orderId);
         await dbApi.updateOrder(orderId, "ready", { note: "Livreur retiré" });
         try {
@@ -386,7 +416,7 @@ function createDrivers({ dbApi, sms, realtime, emitOrderStatus }) {
         const orderId = parseInt(req.params.id, 10);
         const driverId = parseInt(req.body?.driver_id, 10);
         if (!driverId) return res.status(400).json({ error: "driver_id requis" });
-        if (isMysql) await dbApi._pool.query("DELETE FROM driver_assignments WHERE order_id=? AND delivered_at IS NULL", [orderId]);
+        if (isMysql || isPostgres) await q("DELETE FROM driver_assignments WHERE order_id=? AND delivered_at IS NULL", [orderId]);
         else dbApi._db.prepare("DELETE FROM driver_assignments WHERE order_id=? AND delivered_at IS NULL").run(orderId);
         await dbApi.assignDriver(orderId, driverId, "réassigné");
         await dbApi.updateOrder(orderId, "dispatched", { note: `Réassigné au livreur #${driverId}` });

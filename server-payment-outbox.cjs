@@ -13,13 +13,14 @@ function eventKey(source) {
 function createPaymentOutbox(deps) {
   const db = createTransaction(deps);
   const now = deps.now || Date.now;
-  const lock = deps.kind === "mysql" ? " FOR UPDATE" : "";
+  const lock = deps.kind === "mysql" || deps.kind === "postgres" ? " FOR UPDATE" : "";
   const handlers = deps.paymentEventHandlers || {};
   let worker = null;
   let flushing = null;
   let stopping = false;
 
   async function init() {
+    if (deps.kind === "postgres") return; // tables are created by versioned PostgreSQL migrations
     const mysql = deps.kind === "mysql";
     const suffix = mysql ? " ENGINE=InnoDB DEFAULT CHARSET=utf8mb4" : "";
     await db(function* () {
